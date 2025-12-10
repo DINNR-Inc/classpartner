@@ -36,6 +36,16 @@ jobs:
       - name: Build dashboard
         run: npm run build:web
 
+      - name: Create .env file from secrets
+        run: |
+          echo "DEEPGRAM_API_KEY=${{ secrets.DEEPGRAM_API_KEY }}" > .env
+          echo "OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}" >> .env
+          echo "GOOGLE_GENERATIVE_AI_API_KEY=${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}" >> .env
+          echo "OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" >> .env
+          echo "AI_PROVIDER=hybrid-gemini" >> .env
+          echo "GEMINI_MODEL=gemini-2.5-flash" >> .env
+          echo "OPENROUTER_MODEL=meta-llama/llama-3.1-8b-instruct" >> .env
+
       - name: Build Electron app
         run: npm run make
 
