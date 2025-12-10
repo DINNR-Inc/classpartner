@@ -6,6 +6,7 @@ module.exports = {
     asar: true,
     icon: './assets/asxlx-l1ant',
     extraResource: ['.env'],
+    executableName: 'classpartner',
   },
   rebuildConfig: {},
   makers: [
@@ -23,11 +24,19 @@ module.exports = {
     },
     {
       name: '@electron-forge/maker-deb',
-      config: {},
+      config: {
+        options: {
+          bin: 'classpartner',
+        },
+      },
     },
     {
       name: '@electron-forge/maker-rpm',
-      config: {},
+      config: {
+        options: {
+          bin: 'classpartner',
+        },
+      },
     },
   ],
   plugins: [
