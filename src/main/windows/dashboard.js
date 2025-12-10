@@ -1,0 +1,54 @@
+// src/main/windows/dashboard.js
+// Dashboard window management
+
+const { BrowserWindow, shell } = require('electron');
+const Store = require('electron-store');
+const { windows } = require('../core/state');
+const { isDev, PRELOAD } = require('../core/constants');
+
+const store = new Store();
+
+/**
+ * Create dashboard window (Next.js UI)
+ * @returns {BrowserWindow} Dashboard window instance
+ */
+function createDashboardWindow() {
+  if (windows.dashboard && !windows.dashboard.isDestroyed()) return windows.dashboard;
+
+  const saved = store.get('dashboardBounds', { width: 1280, height: 800 });
+  windows.dashboard = new BrowserWindow({
+    ...saved,
+    title: 'Classpartner',
+    backgroundColor: '#0b0b0b',
+    show: false,
+    webPreferences: {
+      preload: PRELOAD,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  if (isDev && (process.env.RENDERER_URL || '').startsWith('http')) {
+    windows.dashboard.loadURL(process.env.RENDERER_URL); // http://localhost:3001
+  } else {
+    // PRODUCTION: load exported dashboard using custom protocol
+    windows.dashboard.loadURL('app://./index.html');
+  }
+
+  windows.dashboard.once('ready-to-show', () => windows.dashboard.show());
+  windows.dashboard.on('resized', () => store.set('dashboardBounds', windows.dashboard.getBounds()));
+  windows.dashboard.on('moved', () => store.set('dashboardBounds', windows.dashboard.getBounds()));
+  windows.dashboard.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) {
+      shell.openExternal(url);
+      return { action: 'deny' };
+    }
+    return { action: 'allow' };
+  });
+  windows.dashboard.on('closed', () => {
+    windows.dashboard = null;
+  });
+  return windows.dashboard;
+}
+
+module.exports = { createDashboardWindow };
