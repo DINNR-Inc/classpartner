@@ -1,0 +1,4 @@
+# Keep icon.ico but ignore everything else
+*
+!.gitignore
+!icon.ico

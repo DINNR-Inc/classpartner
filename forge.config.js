@@ -4,7 +4,7 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 module.exports = {
   packagerConfig: {
     asar: true,
-    icon: './assets/asxlx-l1ant',
+    icon: './assets/asxlx-l1ant', // Will use .icns on macOS, .ico on Windows/Linux
     extraResource: ['.env'],
     executableName: 'classpartner',
   },
@@ -14,8 +14,7 @@ module.exports = {
       name: '@electron-forge/maker-squirrel',
       config: {
         name: 'classroom_assistant',
-        setupIcon: './build/icon.ico', // Optional: add your icon here
-        loadingGif: './build/install.gif', // Optional: add loading animation
+        setupIcon: './build/icon.ico',
       },
     },
     {
