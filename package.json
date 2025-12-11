@@ -10,7 +10,8 @@
     "make": "electron-forge make",
     "publish": "electron-forge publish",
     "lint": "echo \"No linting configured\"",
-    "desktop:dev": "concurrently -k \"npm --prefix apps/dashboard run dev -- -p 3001\" \"wait-on http://localhost:3001 && cross-env RENDERER_URL=http://localhost:3001 electron-forge start\"",
+    "desktop:dev": "concurrently -k \"npm --prefix apps/dashboard run dev -- -p 3001\" \"npm --prefix apps/overlay run dev\" \"wait-on http://localhost:3001 http://localhost:5174 && cross-env OVERLAY_DEV_URL=http://localhost:5174 RENDERER_URL=http://localhost:3001 electron-forge start\"",
+    "overlay:dev": "npm --prefix apps/overlay run dev",
     "build:web": "npm --prefix apps/dashboard run build",
     "desktop:make": "npm run build:web && electron-forge make",
     "desktop:make:win": "npm run build:web && electron-forge make --platform win32"

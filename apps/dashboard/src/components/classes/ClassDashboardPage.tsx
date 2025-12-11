@@ -26,7 +26,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ArrowRight, FileText, ListFilter, MoreVertical, NotebookPen, Settings2, Upload } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, FileText, ListFilter, MoreVertical, NotebookPen, Pin, Settings2, Upload } from "lucide-react";
 import type {
   ClassDashboardDetail,
   ClassStats,
@@ -272,9 +272,9 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
       const timestamp = Date.now();
       const duplicateSegments = original.segments
         ? original.segments.map((segment, index) => ({
-            ...segment,
-            id: `${segment.id ?? `segment-${index}`}-copy-${timestamp}-${index}`,
-          }))
+          ...segment,
+          id: `${segment.id ?? `segment-${index}`}-copy-${timestamp}-${index}`,
+        }))
         : undefined;
       addTranscription({
         title: `${original.title} (Copy)`,
@@ -313,18 +313,14 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
         onChange={handleUploadAudio}
       />
 
-      <div className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-4 shadow-sm md:p-6">
+      <div className="flex flex-col gap-5 px-1 py-4">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-start gap-4">
+          <div className="flex items-center gap-4">
             <ClassAvatar colour={detail.classInfo.colour} code={detail.classInfo.code} />
             <div className="space-y-1">
-              <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+              <h1 className="text-2xl font-normal tracking-tight md:text-3xl" style={{ fontFamily: '"Work Sans", sans-serif' }}>
                 {detail.classInfo.name}
               </h1>
-              <p className="text-sm text-muted-foreground">
-                {detail.classInfo.semester ?? "Current semester"}
-                {detail.classInfo.metadata?.instructor ? ` · ${detail.classInfo.metadata.instructor}` : ""}
-              </p>
             </div>
           </div>
 
@@ -396,7 +392,6 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="sessions">Sessions</TabsTrigger>
           <TabsTrigger value="notes">Notes</TabsTrigger>
-          <TabsTrigger value="analytics">Analytics</TabsTrigger>
           <TabsTrigger value="settings" disabled={!detail.permissions.canEdit && !detail.permissions.canShare}>
             Settings
           </TabsTrigger>
@@ -485,7 +480,7 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
         </DialogContent>
       </Dialog>
 
-            <AlertDialog
+      <AlertDialog
         open={archiveDialogOpen}
         onOpenChange={(open) => {
           if (archiveBusy) return;
@@ -548,7 +543,7 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
         </AlertDialogContent>
       </AlertDialog>
 
-  <AlertDialog
+      <AlertDialog
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null);
@@ -634,11 +629,122 @@ function ClassOverviewPanel({ stats, recentSessions, pinnedNotes, allNotesCount,
         <SummaryCard title="Avg. session" value={`${avgMinutes} min`} helper="Adjusted weekly" trend="neutral" />
       </div>
 
-      <Card className="border-border">
-        <CardHeader className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+      <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+        <Card className="border-2 border-border shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)] gap-0">
+          <CardHeader className="border-b border-border pb-0">
+            <CardTitle className="text-2xl font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>Recent sessions</CardTitle>
+            <CardDescription className="text-sm mt-0.5">Latest captures for this class</CardDescription>
+          </CardHeader>
+          <CardContent className="p-0">
+            {recentSessions.length === 0 ? (
+              <div className="px-6">
+                <EmptyState message="No transcriptions yet" ctaHref={`/transcriptions/new?classId=${classInfo.id}`} />
+              </div>
+            ) : (
+              <div className="divide-y divide-border/50">
+                {recentSessions.map((session) => (
+                  <Link
+                    key={session.id}
+                    href={`/transcriptions/view?id=${session.id}`}
+                    className="flex items-center justify-between px-6 py-4 hover:bg-muted/30 transition-colors group"
+                  >
+                    <div className="flex items-center gap-4 flex-1 min-w-0">
+                      <StatusDot status={session.status} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors truncate">
+                          {session.title}
+                        </p>
+                        <div className="flex items-center gap-3 mt-1">
+                          <p className="text-xs text-muted-foreground">
+                            {format(new Date(session.date), "dd MMM yyyy")}
+                          </p>
+                          <span className="text-xs text-muted-foreground">·</span>
+                          <p className="text-xs text-muted-foreground">
+                            {formatDuration(session.durationMinutes)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all flex-shrink-0" />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="grid gap-6">
+          <Card className="border-2 border-border shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)]">
+            <CardHeader className="pb-4">
+              <CardTitle className="text-2xl font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>Pinned notes</CardTitle>
+              <CardDescription className="text-sm mt-0.5">
+                {pinnedNotes.length} / {allNotesCount} notes highlighted for quick access
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {pinnedNotes.length === 0 ? (
+                <EmptyState
+                  message="No pinned notes yet"
+                  ctaHref={`/classes/workspace?classId=${classInfo.id}&tab=notes`}
+                  ctaLabel="Open notes tab"
+                />
+              ) : (
+                pinnedNotes.slice(0, 4).map((note) => (
+                  <Link
+                    key={note.id}
+                    href={`/notes/${note.id}?classId=${classInfo.id}`}
+                    className="block rounded-lg border border-border/70 bg-card/60 p-3 transition hover:border-primary/40"
+                  >
+                    <p className="text-sm font-medium">{note.title}</p>
+                    <p className="text-xs text-muted-foreground">{formatRelative(note.createdAt)}</p>
+                  </Link>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-2 border-border shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)]">
+            <CardHeader className="pb-4">
+              <CardTitle className="text-2xl font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>Class details</CardTitle>
+              <CardDescription className="text-sm mt-0.5">Meta information and quick links</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm text-muted-foreground">
+              {classInfo.metadata?.instructor ? (
+                <MetaRow label="Instructor" value={classInfo.metadata.instructor} />
+              ) : null}
+              {classInfo.metadata?.schedule ? (
+                <MetaRow
+                  label="Schedule"
+                  value={classInfo.metadata.schedule
+                    .map((slot) => `${weekdayName(slot.day)} ${slot.start}–${slot.end}`)
+                    .join(" · ")}
+                />
+              ) : null}
+              {classInfo.metadata?.defaultLanguage ? (
+                <MetaRow label="Default language" value={classInfo.metadata.defaultLanguage.toUpperCase()} />
+              ) : null}
+              {classInfo.metadata?.meetLink ? (
+                <MetaRow
+                  label="Meeting link"
+                  value={
+                    <a className="text-primary underline" href={classInfo.metadata.meetLink} target="_blank" rel="noreferrer">
+                      Join call
+                    </a>
+                  }
+                />
+              ) : null}
+              <MetaRow label="Created" value={format(new Date(classInfo.createdAt), "dd MMM yyyy")} />
+              <MetaRow label="Updated" value={format(new Date(classInfo.updatedAt), "dd MMM yyyy")} />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <Card className="border-2 border-border shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)]">
+        <CardHeader className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between pb-4">
           <div>
-            <CardTitle className="text-lg">Transcription activity</CardTitle>
-            <CardDescription>Minutes captured over the last 8 weeks</CardDescription>
+            <CardTitle className="text-2xl font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>Transcription activity</CardTitle>
+            <CardDescription className="text-sm mt-0.5">Minutes captured over the last 8 weeks</CardDescription>
           </div>
           <div className="flex items-center gap-2 rounded-full border border-border bg-muted p-1 text-xs">
             <button
@@ -695,114 +801,6 @@ function ClassOverviewPanel({ stats, recentSessions, pinnedNotes, allNotesCount,
           )}
         </CardContent>
       </Card>
-
-      <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-        <Card className="border-border">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-lg">Recent sessions</CardTitle>
-              <CardDescription>Latest captures for this class</CardDescription>
-            </div>
-            <Button variant="ghost" size="sm" className="gap-1" asChild>
-              <Link href={`/transcriptions/new?classId=${classInfo.id}`}>
-                New transcription
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {recentSessions.length === 0 ? (
-              <EmptyState message="No transcriptions yet" ctaHref={`/transcriptions/new?classId=${classInfo.id}`} />
-            ) : (
-              recentSessions.map((session) => (
-                <div
-                  key={session.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 p-3"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-sm font-medium">
-                      <StatusDot status={session.status} />
-                      <span>{session.title}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {format(new Date(session.date), "dd MMM yyyy, h:mma")} · {formatDuration(session.durationMinutes)}
-                    </p>
-                  </div>
-                  <Button asChild variant="secondary" size="sm">
-                    <Link href={`/transcriptions/view?id=${session.id}`}>Open</Link>
-                  </Button>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        <div className="grid gap-6">
-          <Card className="border-border">
-          <CardHeader>
-            <CardTitle className="text-lg">Pinned notes</CardTitle>
-            <CardDescription>
-              {pinnedNotes.length} / {allNotesCount} notes highlighted for quick access
-            </CardDescription>
-          </CardHeader>
-            <CardContent className="space-y-3">
-              {pinnedNotes.length === 0 ? (
-                <EmptyState
-                  message="No pinned notes yet"
-                  ctaHref={`/classes/workspace?classId=${classInfo.id}&tab=notes`}
-                  ctaLabel="Open notes tab"
-                />
-              ) : (
-                pinnedNotes.slice(0, 4).map((note) => (
-                  <Link
-                    key={note.id}
-                    href={`/notes/${note.id}?classId=${classInfo.id}`}
-                    className="block rounded-lg border border-border/70 bg-card/60 p-3 transition hover:border-primary/40"
-                  >
-                    <p className="text-sm font-medium">{note.title}</p>
-                    <p className="text-xs text-muted-foreground">{formatRelative(note.createdAt)}</p>
-                  </Link>
-                ))
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="border-border">
-            <CardHeader>
-              <CardTitle className="text-lg">Class details</CardTitle>
-              <CardDescription>Meta information and quick links</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm text-muted-foreground">
-              {classInfo.metadata?.instructor ? (
-                <MetaRow label="Instructor" value={classInfo.metadata.instructor} />
-              ) : null}
-              {classInfo.metadata?.schedule ? (
-                <MetaRow
-                  label="Schedule"
-                  value={classInfo.metadata.schedule
-                    .map((slot) => `${weekdayName(slot.day)} ${slot.start}–${slot.end}`)
-                    .join(" · ")}
-                />
-              ) : null}
-              {classInfo.metadata?.defaultLanguage ? (
-                <MetaRow label="Default language" value={classInfo.metadata.defaultLanguage.toUpperCase()} />
-              ) : null}
-              {classInfo.metadata?.meetLink ? (
-                <MetaRow
-                  label="Meeting link"
-                  value={
-                    <a className="text-primary underline" href={classInfo.metadata.meetLink} target="_blank" rel="noreferrer">
-                      Join call
-                    </a>
-                  }
-                />
-              ) : null}
-              <MetaRow label="Created" value={format(new Date(classInfo.createdAt), "dd MMM yyyy")} />
-              <MetaRow label="Updated" value={format(new Date(classInfo.updatedAt), "dd MMM yyyy")} />
-            </CardContent>
-          </Card>
-        </div>
-      </div>
     </div>
   );
 }
@@ -818,8 +816,25 @@ type SessionsPanelProps = {
 function SessionsPanel({ sessions, transcriptions, onRenameRequest, onDuplicate, onDeleteRequest }: SessionsPanelProps) {
   const [search, setSearch] = React.useState("");
   const [status, setStatus] = React.useState<"all" | Session["status"]>("all");
-  const [sort, setSort] = React.useState<"date-desc" | "date-asc" | "title" | "duration">("date-desc");
+  const [sortColumn, setSortColumn] = React.useState<"title" | "date" | "duration" | null>("date");
+  const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("desc");
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
+
+  const handleColumnSort = (column: "title" | "date" | "duration") => {
+    if (sortColumn === column) {
+      // Cycle through: desc -> asc -> null
+      if (sortDirection === "desc") {
+        setSortDirection("asc");
+      } else if (sortDirection === "asc") {
+        setSortColumn(null);
+        setSortDirection("desc");
+      }
+    } else {
+      // New column, start with desc
+      setSortColumn(column);
+      setSortDirection("desc");
+    }
+  };
 
   const filtered = React.useMemo(() => {
     return sessions
@@ -829,19 +844,23 @@ function SessionsPanel({ sessions, transcriptions, onRenameRequest, onDuplicate,
         return session.title.toLowerCase().includes(search.toLowerCase());
       })
       .sort((a, b) => {
-        switch (sort) {
-          case "date-asc":
-            return new Date(a.date).getTime() - new Date(b.date).getTime();
+        if (!sortColumn) return 0; // No sorting
+
+        switch (sortColumn) {
+          case "date":
+            const dateCompare = new Date(a.date).getTime() - new Date(b.date).getTime();
+            return sortDirection === "asc" ? dateCompare : -dateCompare;
           case "title":
-            return a.title.localeCompare(b.title);
+            const titleCompare = a.title.localeCompare(b.title);
+            return sortDirection === "asc" ? titleCompare : -titleCompare;
           case "duration":
-            return b.durationMinutes - a.durationMinutes;
-          case "date-desc":
+            const durationCompare = a.durationMinutes - b.durationMinutes;
+            return sortDirection === "asc" ? durationCompare : -durationCompare;
           default:
-            return new Date(b.date).getTime() - new Date(a.date).getTime();
+            return 0;
         }
       });
-  }, [search, sessions, sort, status]);
+  }, [search, sessions, sortColumn, sortDirection, status]);
 
   const toggleSelection = (id: string, checked: boolean) => {
     setSelected((prev) => {
@@ -861,16 +880,16 @@ function SessionsPanel({ sessions, transcriptions, onRenameRequest, onDuplicate,
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search sessions..."
-            className="h-9 w-64"
+            className="h-9 w-64 rounded-xl"
           />
           <Select value={status} onValueChange={(value) => setStatus(value as typeof status)}>
-            <SelectTrigger className="h-9 w-40">
+            <SelectTrigger className="h-9 w-40 rounded-xl">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -878,17 +897,6 @@ function SessionsPanel({ sessions, transcriptions, onRenameRequest, onDuplicate,
               <SelectItem value="ready">Ready</SelectItem>
               <SelectItem value="processing">Processing</SelectItem>
               <SelectItem value="failed">Failed</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={sort} onValueChange={(value) => setSort(value as typeof sort)}>
-            <SelectTrigger className="h-9 w-40">
-              <SelectValue placeholder="Sort" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="date-desc">Date · newest</SelectItem>
-              <SelectItem value="date-asc">Date · oldest</SelectItem>
-              <SelectItem value="title">Title</SelectItem>
-              <SelectItem value="duration">Duration</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -914,7 +922,7 @@ function SessionsPanel({ sessions, transcriptions, onRenameRequest, onDuplicate,
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <table className="w-full min-w-[680px] text-sm">
           <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -925,9 +933,39 @@ function SessionsPanel({ sessions, transcriptions, onRenameRequest, onDuplicate,
                   onCheckedChange={(checked) => selectAll(Boolean(checked))}
                 />
               </th>
-              <th className="px-4 py-3 text-left">Title</th>
-              <th className="px-4 py-3 text-left">Date</th>
-              <th className="px-4 py-3 text-left">Duration</th>
+              <th className="px-4 py-3 text-left">
+                <button
+                  onClick={() => handleColumnSort("title")}
+                  className="flex items-center gap-1 hover:text-foreground transition-colors"
+                >
+                  Title
+                  {sortColumn === "title" && (
+                    sortDirection === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
+                  )}
+                </button>
+              </th>
+              <th className="px-4 py-3 text-left">
+                <button
+                  onClick={() => handleColumnSort("date")}
+                  className="flex items-center gap-1 hover:text-foreground transition-colors"
+                >
+                  Date
+                  {sortColumn === "date" && (
+                    sortDirection === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
+                  )}
+                </button>
+              </th>
+              <th className="px-4 py-3 text-left">
+                <button
+                  onClick={() => handleColumnSort("duration")}
+                  className="flex items-center gap-1 hover:text-foreground transition-colors"
+                >
+                  Duration
+                  {sortColumn === "duration" && (
+                    sortDirection === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
+                  )}
+                </button>
+              </th>
               <th className="px-4 py-3 text-left">Status</th>
               <th className="px-4 py-3 text-right">Actions</th>
             </tr>
@@ -1043,22 +1081,53 @@ type NotesPanelProps = {
 };
 
 function NotesPanel({ classId, notes }: NotesPanelProps) {
-  const pinned = notes.filter((note) => note.pinned);
-  const others = notes.filter((note) => !note.pinned);
   const [search, setSearch] = React.useState("");
+  const [newNoteDialogOpen, setNewNoteDialogOpen] = React.useState(false);
+  const [newNoteTitle, setNewNoteTitle] = React.useState("");
+  const [createdNotes, setCreatedNotes] = React.useState<Note[]>([]);
+
+  // Merge created notes with existing notes
+  const allNotes = React.useMemo(() => [...createdNotes, ...notes], [createdNotes, notes]);
+
+  const pinned = allNotes.filter((note) => note.pinned);
+  const others = allNotes.filter((note) => !note.pinned);
 
   const filteredPinned = pinned.filter((note) => note.title.toLowerCase().includes(search.toLowerCase()));
   const filteredOthers = others.filter((note) => note.title.toLowerCase().includes(search.toLowerCase()));
 
+  const handleTogglePin = (noteId: string) => {
+    setCreatedNotes((prev) =>
+      prev.map((note) =>
+        note.id === noteId ? { ...note, pinned: !note.pinned } : note
+      )
+    );
+  };
+
+  const handleCreateNote = () => {
+    if (!newNoteTitle.trim()) return;
+
+    // Create a new note object
+    const newNote: Note = {
+      id: `note-${Date.now()}`, // Temporary ID
+      classId: classId,
+      title: newNoteTitle.trim(),
+      createdAt: new Date().toISOString(),
+      pinned: false,
+    };
+
+    // Add to created notes
+    setCreatedNotes((prev) => [newNote, ...prev]);
+    setNewNoteTitle("");
+    setNewNoteDialogOpen(false);
+  };
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-sm md:flex-row md:items-center md:justify-between">
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-2">
-          <Button asChild className="gap-2">
-            <Link href={`/notes/new?classId=${classId}`}>
-              <FileText className="h-4 w-4" />
-              New note
-            </Link>
+          <Button onClick={() => setNewNoteDialogOpen(true)} className="gap-2 rounded-full">
+            <FileText className="h-4 w-4" />
+            New note
           </Button>
           <Button variant="ghost" className="gap-2" onClick={() => alert("Import notes (stub)")}>
             <Upload className="h-4 w-4" />
@@ -1069,43 +1138,107 @@ function NotesPanel({ classId, notes }: NotesPanelProps) {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search notes..."
-          className="h-9 w-full md:w-72"
+          className="h-9 w-full md:w-72 rounded-xl"
         />
       </div>
 
-      <div className="space-y-6">
-        <NoteSection title="Pinned" notes={filteredPinned} emptyMessage="No pinned notes yet" />
-        <NoteSection title="All notes" notes={filteredOthers} emptyMessage="No notes yet — create one" />
+      <div className="space-y-8">
+        <NoteSection title="Pinned" notes={filteredPinned} emptyMessage="No pinned notes yet" onTogglePin={handleTogglePin} />
+        <NoteSection title="All notes" notes={filteredOthers} emptyMessage="No notes yet — create one" onTogglePin={handleTogglePin} />
       </div>
+
+      {/* New Note Dialog */}
+      <Dialog open={newNoteDialogOpen} onOpenChange={setNewNoteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>Create new note</DialogTitle>
+            <DialogDescription className="text-sm">
+              Add a new note to this class. You can edit and add content after creation.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="note-title">Note title</Label>
+              <Input
+                id="note-title"
+                value={newNoteTitle}
+                onChange={(e) => setNewNoteTitle(e.target.value)}
+                placeholder="Enter note title..."
+                className="rounded-xl"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && newNoteTitle.trim()) {
+                    handleCreateNote();
+                  }
+                }}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setNewNoteDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleCreateNote}
+              disabled={!newNoteTitle.trim()}
+            >
+              Create note
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function NoteSection({ title, notes, emptyMessage }: { title: string; notes: Note[]; emptyMessage: string }) {
+function NoteSection({ title, notes, emptyMessage, onTogglePin }: { title: string; notes: Note[]; emptyMessage: string; onTogglePin: (noteId: string) => void }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h3>
-        <span className="text-xs text-muted-foreground">{notes.length} item{notes.length === 1 ? "" : "s"}</span>
+        <h3 className="text-lg font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>{title}</h3>
+        <span className="text-sm text-muted-foreground">{notes.length} {notes.length === 1 ? "note" : "notes"}</span>
       </div>
       {notes.length === 0 ? (
         <EmptyState message={emptyMessage} />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {notes.map((note) => (
-            <Link
-              key={note.id}
-              href={`/notes/${note.id}?classId=${note.classId}`}
-              className="rounded-xl border border-border bg-card p-4 shadow-sm transition hover:border-primary/50"
-            >
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{formatRelative(note.createdAt)}</span>
-                {note.pinned ? <Badge variant="secondary">Pinned</Badge> : null}
+        <div className="overflow-hidden rounded-xl border-2 border-border bg-card shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)]">
+          <div className="divide-y divide-border/50">
+            {notes.map((note) => (
+              <div key={note.id} className="flex items-center justify-between px-6 py-4 hover:bg-muted/30 transition-colors group">
+                <Link
+                  href={`/notes/${note.id}?classId=${note.classId}`}
+                  className="flex-1 min-w-0 flex items-center gap-4"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors truncate">
+                      {note.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {formatRelative(note.createdAt)}
+                    </p>
+                  </div>
+                </Link>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onTogglePin(note.id);
+                    }}
+                  >
+                    <Pin className={`h-4 w-4 transition-colors ${note.pinned ? 'fill-current text-primary' : 'text-muted-foreground'}`} />
+                  </Button>
+                  <Link href={`/notes/${note.id}?classId=${note.classId}`}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                      <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                    </Button>
+                  </Link>
+                </div>
               </div>
-              <p className="mt-2 text-sm font-medium text-foreground">{note.title}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Open note →</p>
-            </Link>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -1263,82 +1396,105 @@ function SettingsPanel({ detail, onArchiveClass, onDeleteClass, archiveBusy = fa
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <Card className="border-border">
-          <CardHeader>
-            <CardTitle className="text-lg">General</CardTitle>
-            <CardDescription>Update the core details for this class.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="class-name">Name</Label>
-              <Input
-                id="class-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                disabled={!permissions.canEdit}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="class-code">Code</Label>
-              <Input
-                id="class-code"
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                disabled={!permissions.canEdit}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="class-semester">Semester</Label>
-              <Input
-                id="class-semester"
-                value={semester}
-                onChange={(event) => setSemester(event.target.value)}
-                disabled={!permissions.canEdit}
-              />
-            </div>
-          </CardContent>
-        </Card>
+    <div className="w-full space-y-12">
+      <form onSubmit={handleSubmit} className="space-y-12">
+        {/* General Section */}
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-light mb-1" style={{ fontFamily: '"Work Sans", sans-serif' }}>General</h2>
+            <p className="text-sm text-muted-foreground">Update the core details for this class.</p>
+          </div>
 
-        <Card className="border-border">
-          <CardHeader>
-            <CardTitle className="text-lg">Defaults</CardTitle>
-            <CardDescription>Configure how new transcriptions behave.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="class-language">Default language</Label>
-              <Input
-                id="class-language"
-                value={language}
-                onChange={(event) => setLanguage(event.target.value)}
-                disabled={!permissions.canEdit}
-              />
-            </div>
-            <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 p-3">
-              <div>
-                <p className="text-sm font-medium">Speaker diarisation</p>
-                <p className="text-xs text-muted-foreground">Separate speakers automatically in transcripts.</p>
+          <div className="space-y-6">
+            <div className="flex items-center justify-between py-4 border-b border-border">
+              <div className="flex-1">
+                <Label htmlFor="class-name" className="text-sm font-normal">Name</Label>
               </div>
-              <Switch checked={diarisation} onCheckedChange={setDiarisation} disabled={!permissions.canEdit} />
+              <div className="flex-1 max-w-md">
+                <Input
+                  id="class-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  disabled={!permissions.canEdit}
+                  className="rounded-xl"
+                />
+              </div>
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="auto-naming">Auto naming pattern</Label>
-              <Input
-                id="auto-naming"
-                value={autoNaming}
-                onChange={(event) => setAutoNaming(event.target.value)}
-                disabled={!permissions.canEdit}
-              />
-              <p className="text-xs text-muted-foreground">Use tokens like {'{date}'} or {'{title}'}.</p>
-            </div>
-          </CardContent>
-        </Card>
 
-        {feedback ? <p className="text-xs text-muted-foreground">{feedback}</p> : null}
-        <div className="flex items-center gap-2">
-          <Button type="submit" disabled={!permissions.canEdit}>
+            <div className="flex items-center justify-between py-4 border-b border-border">
+              <div className="flex-1">
+                <Label htmlFor="class-code" className="text-sm font-normal">Code</Label>
+              </div>
+              <div className="flex-1 max-w-md">
+                <Input
+                  id="class-code"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  disabled={!permissions.canEdit}
+                  className="rounded-xl"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Defaults Section */}
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-light mb-1" style={{ fontFamily: '"Work Sans", sans-serif' }}>Defaults</h2>
+            <p className="text-sm text-muted-foreground">Configure how new transcriptions behave.</p>
+          </div>
+
+          <div className="space-y-6">
+            <div className="flex items-center justify-between py-4 border-b border-border">
+              <div className="flex-1">
+                <Label htmlFor="class-language" className="text-sm font-normal">Default language</Label>
+              </div>
+              <div className="flex-1 max-w-md">
+                <Input
+                  id="class-language"
+                  value={language}
+                  onChange={(event) => setLanguage(event.target.value)}
+                  disabled={!permissions.canEdit}
+                  className="rounded-xl"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between py-4 border-b border-border">
+              <div className="flex-1">
+                <div>
+                  <p className="text-sm font-normal">Speaker diarisation</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Separate speakers automatically in transcripts.</p>
+                </div>
+              </div>
+              <div className="flex-shrink-0">
+                <Switch checked={diarisation} onCheckedChange={setDiarisation} disabled={!permissions.canEdit} />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between py-4 border-b border-border">
+              <div className="flex-1">
+                <Label htmlFor="auto-naming" className="text-sm font-normal">Auto naming pattern</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">Use tokens like {'{date}'} or {'{title}'}.</p>
+              </div>
+              <div className="flex-1 max-w-md">
+                <Input
+                  id="auto-naming"
+                  value={autoNaming}
+                  onChange={(event) => setAutoNaming(event.target.value)}
+                  disabled={!permissions.canEdit}
+                  className="rounded-xl"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Save Actions */}
+        {feedback && <p className="text-sm text-muted-foreground">{feedback}</p>}
+        <div className="flex items-center gap-3">
+          <Button type="submit" disabled={!permissions.canEdit} className="rounded-full">
             Save changes
           </Button>
           <Button type="button" variant="ghost" disabled={!permissions.canEdit} onClick={() => setFeedback("Reverted changes (stub)")}>
@@ -1347,47 +1503,31 @@ function SettingsPanel({ detail, onArchiveClass, onDeleteClass, archiveBusy = fa
         </div>
       </form>
 
-      <div className="space-y-6">
-        <Card className="border-border">
-          <CardHeader>
-            <CardTitle className="text-lg">Sharing</CardTitle>
-            <CardDescription>Manage access to this class workspace.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm text-muted-foreground">
-            {permissions.canShare ? (
-              <Button variant="secondary" onClick={() => alert("Invite member (stub)")}>
-                Invite member
-              </Button>
-            ) : (
-              <p>Only owners can manage sharing for this class.</p>
-            )}
-          </CardContent>
-        </Card>
+      {/* Danger Zone */}
+      <div className="space-y-6 pt-6">
+        <div>
+          <h2 className="text-2xl font-light mb-1 text-destructive" style={{ fontFamily: '"Work Sans", sans-serif' }}>Danger zone</h2>
+          <p className="text-sm text-muted-foreground">Archive or permanently delete this class.</p>
+        </div>
 
-        <Card className="border border-destructive/40 bg-destructive/5">
-          <CardHeader>
-            <CardTitle className="text-lg text-destructive">Danger zone</CardTitle>
-            <CardDescription>Archive or permanently delete this class.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <Button
-              variant="outline"
-              className="justify-start"
-              disabled={!permissions.canEdit || archiveBusy}
-              onClick={onArchiveClass}
-            >
-              {archiveBusy ? "Archiving…" : "Archive class"}
-            </Button>
-            <Button
-              variant="destructive"
-              className="justify-start"
-              disabled={!permissions.canDelete || deleteBusy}
-              onClick={onDeleteClass}
-            >
-              {deleteBusy ? "Deleting…" : "Delete class"}
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="space-y-3">
+          <Button
+            variant="outline"
+            className="w-full justify-start rounded-xl"
+            disabled={!permissions.canEdit || archiveBusy}
+            onClick={onArchiveClass}
+          >
+            {archiveBusy ? "Archiving…" : "Archive class"}
+          </Button>
+          <Button
+            variant="destructive"
+            className="w-full justify-start rounded-xl"
+            disabled={!permissions.canDelete || deleteBusy}
+            onClick={onDeleteClass}
+          >
+            {deleteBusy ? "Deleting…" : "Delete class"}
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -1395,13 +1535,17 @@ function SettingsPanel({ detail, onArchiveClass, onDeleteClass, archiveBusy = fa
 
 function SummaryCard({ title, value, helper, trend }: { title: string; value: string; helper: string; trend: "up" | "steady" | "neutral" }) {
   return (
-    <Card className="border-border">
-      <CardContent className="space-y-2 p-6">
-        <p className="text-xs uppercase tracking-wide text-muted-foreground">{title}</p>
-        <p className="text-2xl font-semibold">{value}</p>
-        <p className="text-xs text-muted-foreground">{helper}</p>
-        <div className="text-xs text-emerald-500">
-          {trend === "up" ? "▲ Trending up" : trend === "steady" ? "● Stable" : "–"}
+    <Card className="border-2 border-border shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)]">
+      <CardContent className="px-6 py-5">
+        <div className="space-y-2">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{title}</p>
+          <p className="text-4xl font-light tracking-tight" style={{ fontFamily: '"Work Sans", sans-serif' }}>{value}</p>
+          <div className="flex items-center justify-between pt-0.5">
+            <p className="text-sm text-muted-foreground">{helper}</p>
+            <div className="text-sm font-medium">
+              {trend === "up" ? <span className="text-emerald-500">↗ Trending</span> : trend === "steady" ? <span className="text-blue-500">→ Stable</span> : <span className="text-muted-foreground">–</span>}
+            </div>
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -1442,7 +1586,7 @@ function MetaRow({ label, value }: { label: string; value: React.ReactNode }) {
 
 function EmptyState({ message, ctaHref, ctaLabel }: { message: string; ctaHref?: string; ctaLabel?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/40 px-6 py-10 text-center text-sm text-muted-foreground">
+    <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center text-sm text-muted-foreground">
       <p>{message}</p>
       {ctaHref ? (
         <Button asChild variant="ghost" size="sm" className="gap-1">

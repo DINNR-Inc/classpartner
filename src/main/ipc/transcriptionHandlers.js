@@ -108,19 +108,20 @@ function setupTranscriptionHandlers() {
       services.deepgram?.disconnect();
       services.aiPipeline?.flush();
 
-      // End session
+      // End session in storage but DON'T clear AI worker's context
+      // This allows AI queries to work after recording stops
       if (session.currentSessionId && services.transcriptStorage) {
         const sessionStats = services.transcriptStorage.endSession(session.currentSessionId);
         console.log('[MAIN] Session ended:', session.currentSessionId, sessionStats);
 
-        // Notify AI worker
-        if (services.aiPipeline) {
-          services.aiPipeline.worker.postMessage({ type: 'session:end' });
-        }
+        // NOTE: We intentionally DON'T send session:end to AI worker
+        // This preserves context for AI queries after recording stops
+        // The AI worker will reset when a new session starts
 
         const returnSessionId = session.currentSessionId;
-        session.currentSessionId = null;
-        session.currentSessionMeta = { classId: null, recordId: null };
+        // Keep session ID and meta so AI queries can still work
+        // session.currentSessionId = null;
+        // session.currentSessionMeta = { classId: null, recordId: null };
         session.currentSessionStartedAt = null;
         return { success: true, message: 'Transcription stopped', sessionId: returnSessionId, stats: sessionStats };
       }

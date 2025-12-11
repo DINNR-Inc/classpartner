@@ -31,6 +31,11 @@ export function TranscriptPanel({
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-2 border-b border-white/10 shrink-0 h-10">
+        <span className="text-[11px] font-bold tracking-wider text-white/90 uppercase">Live Transcript</span>
+      </div>
+
       {/* Recording indicator */}
       {isRecording && (
         <div className="flex items-center gap-2 px-3 py-2 bg-red-500/10 border-b border-red-500/30 animate-fade-in">

@@ -10,6 +10,9 @@ const { getOverlayTargetOpacity } = require('./transparency');
 
 const store = new Store();
 
+// Overlay dev server URL (set this env var when running overlay in dev mode)
+const OVERLAY_DEV_URL = process.env.OVERLAY_DEV_URL;
+
 /**
  * Create overlay window (frameless always-on-top widget)
  * @returns {BrowserWindow} Overlay window instance
@@ -25,13 +28,16 @@ function createOverlayWindow() {
     height: 800,
   });
 
+
   windows.overlay = new BrowserWindow({
     ...savedBounds,
-    frame: false,
-    transparent: true,
+    frame: true,
+    titleBarStyle: 'hiddenInset', // Native macOS traffic lights
+    transparent: false,
     alwaysOnTop: true,
     resizable: true,
     skipTaskbar: true,
+    vibrancy: 'under-window', // Optional: adds macOS blur effect
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -39,8 +45,14 @@ function createOverlayWindow() {
     },
   });
 
-  // Load overlay HTML
-  windows.overlay.loadFile(path.join(__dirname, '..', '..', 'index.html'));
+  // Load overlay - use dev server if available, otherwise load built files
+  if (OVERLAY_DEV_URL) {
+    windows.overlay.loadURL(OVERLAY_DEV_URL);
+  } else {
+    // Load from apps/overlay/dist (React overlay)
+    const overlayPath = path.join(__dirname, '..', '..', '..', 'apps', 'overlay', 'dist', 'index.html');
+    windows.overlay.loadFile(overlayPath);
+  }
 
   windows.overlay.on('moved', () => store.set('overlayBounds', windows.overlay.getBounds()));
   windows.overlay.on('resized', () => store.set('overlayBounds', windows.overlay.getBounds()));
@@ -62,6 +74,16 @@ function createOverlayWindow() {
     }, 30);
   });
   windows.overlay.on('closed', () => {
+    // Send session:end to AI worker when overlay is closed
+    const { services, session } = require('../core/state');
+    if (services.aiPipeline?.worker) {
+      services.aiPipeline.worker.postMessage({ type: 'session:end' });
+    }
+    // Clear session state
+    session.currentSessionId = null;
+    session.currentSessionMeta = { classId: null, recordId: null };
+    session.currentSessionStartedAt = null;
+
     windows.overlay = null;
   });
   return windows.overlay;

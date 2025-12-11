@@ -1,4 +1,4 @@
-import { Minus, X, Settings, Mic, Circle, Square } from 'lucide-react';
+import { Settings, Download } from 'lucide-react';
 import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
 
@@ -19,21 +19,12 @@ export function HeaderBar({
   onRecordToggle,
   onMicGainChange,
 }: HeaderBarProps) {
-  const handleClose = async () => {
-    if (window.electronAPI) {
-      await window.electronAPI.closeWindow();
-    }
-  };
-
-  const handleMinimize = async () => {
-    if (window.electronAPI) {
-      await window.electronAPI.minimizeWindow();
-    }
-  };
-
   const handleSettings = () => {
-    // Placeholder for settings
     console.log('Settings clicked');
+  };
+
+  const handleDownload = () => {
+    console.log('Download clicked');
   };
 
   const getStatusColor = () => {
@@ -51,105 +42,98 @@ export function HeaderBar({
 
   const getStatusText = () => {
     if (connectionStatus === 'connected' && connectionQuality?.latency) {
-      return `Connected (${Math.round(connectionQuality.latency)}ms)`;
+      return `Connected`;
     }
     return connectionStatus.charAt(0).toUpperCase() + connectionStatus.slice(1);
   };
 
   return (
     <div
-      className="h-[50px] glass-panel-light flex items-center justify-between px-4"
+      className="h-[52px] flex items-center justify-center pl-[80px] pr-4 border-b border-white/10"
       style={{ WebkitAppRegion: 'drag' } as any}
     >
-      {/* Left: Empty space for drag handle */}
-      <div className="flex items-center gap-2 flex-1">
-      </div>
-
-      {/* Center: Controls */}
+      {/* All controls centered - pl-[80px] leaves room for native traffic lights */}
       <div
-        className="flex items-center gap-3 flex-1 justify-center"
+        className="flex items-center gap-3"
         style={{ WebkitAppRegion: 'no-drag' } as any}
       >
-        {/* Record button */}
-        <Button
-          variant={isRecording ? 'destructive' : 'default'}
-          className={cn(
-            "h-7 !px-8 text-[11px] gap-1.5 bg-white text-black hover:bg-white/90",
-            isRecording && "animate-pulse bg-red-500 text-white hover:bg-red-600"
-          )}
+        {/* Start/Stop button - pill shaped */}
+        <button
           onClick={onRecordToggle}
-        >
-          {isRecording ? (
-            <>
-              <Square className="size-3" />
-              <span>Stop</span>
-            </>
-          ) : (
-            <>
-              <Circle className="size-3" />
-              <span>Start</span>
-            </>
+          className={cn(
+            "h-8 px-4 rounded-full flex items-center gap-2 text-[12px] font-medium transition-all",
+            isRecording
+              ? "bg-red-600/90 text-white hover:bg-red-600"
+              : "bg-zinc-800 text-white hover:bg-zinc-700 border border-white/10"
           )}
+        >
+          <div className={cn(
+            "size-2 rounded-full",
+            isRecording ? "bg-white animate-pulse" : "bg-red-500"
+          )} />
+          <span>{isRecording ? 'Stop' : 'Start'}</span>
+        </button>
+
+        {/* Download button */}
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-white/10"
+          onClick={handleDownload}
+        >
+          <Download className="size-4 text-white/70" />
         </Button>
 
-        {/* Mic Gain */}
-        <div className="flex items-center gap-2 px-2 py-1 rounded-md bg-black/20">
-          <Mic className="size-3 text-white/70" />
-          <input
-            type="range"
-            min="1"
-            max="5"
-            step="0.1"
-            value={micGain}
-            onChange={(e) => onMicGainChange(parseFloat(e.target.value))}
-            className="w-10 h-1 bg-white/20 rounded-full appearance-none cursor-pointer
-                     [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-2
-                     [&::-webkit-slider-thumb]:h-2 [&::-webkit-slider-thumb]:rounded-full
-                     [&::-webkit-slider-thumb]:bg-white/90"
-          />
-          <span className="text-[8px] text-white/80 font-semibold min-w-[20px] text-center">
+        {/* Settings button */}
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-white/10"
+          onClick={handleSettings}
+        >
+          <Settings className="size-4 text-white/70" />
+        </Button>
+
+        {/* Divider */}
+        <div className="w-px h-5 bg-white/10" />
+
+        {/* Mic slider */}
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] text-white/50 font-medium">Mic</span>
+          <div className="relative w-20 h-1 bg-white/10 rounded-full">
+            <input
+              type="range"
+              min="0.5"
+              max="2"
+              step="0.1"
+              value={micGain}
+              onChange={(e) => onMicGainChange(parseFloat(e.target.value))}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+            />
+            <div
+              className="absolute left-0 top-0 h-full bg-blue-500 rounded-full"
+              style={{ width: `${((micGain - 0.5) / 1.5) * 100}%` }}
+            />
+            <div
+              className="absolute top-1/2 -translate-y-1/2 size-3 bg-white rounded-full shadow-md border border-white/20"
+              style={{ left: `calc(${((micGain - 0.5) / 1.5) * 100}% - 6px)` }}
+            />
+          </div>
+          <span className="text-[11px] text-white/70 font-medium min-w-[28px]">
             {micGain.toFixed(1)}x
           </span>
         </div>
 
+        {/* Divider */}
+        <div className="w-px h-5 bg-white/10" />
+
         {/* Connection Status */}
-        <div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-black/20">
-          <div className={cn("size-1.5 rounded-full", getStatusColor())} />
-          <span className="text-[9px] text-white/70 font-medium">
+        <div className="flex items-center gap-1.5">
+          <div className={cn("size-2 rounded-full", getStatusColor())} />
+          <span className="text-[11px] text-white/70 font-medium">
             {getStatusText()}
           </span>
         </div>
-      </div>
-
-      {/* Right: Window controls */}
-      <div
-        className="flex items-center gap-2 flex-1 justify-end !mr-4"
-        style={{ WebkitAppRegion: 'no-drag' } as any}
-      >
-        <Button
-          size="icon"
-          variant="ghost"
-          className="size-5 hover:bg-emerald-500/20 text-white"
-          onClick={handleSettings}
-        >
-          <Settings className="size-3" />
-        </Button>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="size-5 hover:bg-amber-500/20 text-white"
-          onClick={handleMinimize}
-        >
-          <Minus className="size-3" />
-        </Button>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="size-5 hover:bg-red-500/20 text-white"
-          onClick={handleClose}
-        >
-          <X className="size-3" />
-        </Button>
       </div>
     </div>
   );
