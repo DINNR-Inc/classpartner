@@ -3,9 +3,18 @@
 import Link from "next/link";
 import * as React from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { ChevronDown, ChevronRight, BookOpen, GraduationCap, Beaker, Calculator, Globe, Palette, Music, Code, MoreVertical, Pin, Archive, Trash2 } from "lucide-react";
 import ClassDashboardPage from "@/components/classes/ClassDashboardPage";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { ClassItem } from "@/lib/classes/provider";
 import { useClasses } from "@/lib/classes/provider";
 import { useDashboardData } from "@/lib/dashboard/provider";
@@ -17,13 +26,64 @@ import type {
   Session,
   Permissions,
 } from "@/lib/types/class-dashboard";
-import { startOfWeek, format } from "date-fns";
+import { startOfWeek, format, formatDistanceToNow } from "date-fns";
+
+// Utility function to get icon for a class based on its code or name
+function getClassIcon(classCode: string, className: string) {
+  const code = classCode.toLowerCase();
+  const name = className.toLowerCase();
+
+  if (code.includes('sci') || name.includes('science') || code.includes('bio') || code.includes('chem') || code.includes('phys')) {
+    return Beaker;
+  }
+  if (code.includes('math') || code.includes('calc') || code.includes('alg') || name.includes('math')) {
+    return Calculator;
+  }
+  if (code.includes('geo') || code.includes('hist') || name.includes('geography') || name.includes('history')) {
+    return Globe;
+  }
+  if (code.includes('art') || name.includes('art') || name.includes('design')) {
+    return Palette;
+  }
+  if (code.includes('music') || name.includes('music')) {
+    return Music;
+  }
+  if (code.includes('cs') || code.includes('comp') || name.includes('computer') || name.includes('programming')) {
+    return Code;
+  }
+  if (name.includes('literature') || name.includes('english') || name.includes('language')) {
+    return BookOpen;
+  }
+
+  return GraduationCap; // Default icon
+}
+
+// Utility function to get a color based on class ID
+function getAccentColor(classId: string): { color: string; rgb: string } {
+  const colors = [
+    { color: '#3b82f6', rgb: '59, 130, 246' },   // blue
+    { color: '#10b981', rgb: '16, 185, 129' },   // green
+    { color: '#f59e0b', rgb: '245, 158, 11' },   // amber
+    { color: '#ef4444', rgb: '239, 68, 68' },    // red
+    { color: '#8b5cf6', rgb: '139, 92, 246' },   // violet
+    { color: '#ec4899', rgb: '236, 72, 153' },   // pink
+    { color: '#06b6d4', rgb: '6, 182, 212' },    // cyan
+  ];
+
+  // Simple hash function to consistently get the same color for the same ID
+  let hash = 0;
+  for (let i = 0; i < classId.length; i++) {
+    hash = classId.charCodeAt(i) + ((hash << 5) - hash);
+  }
+
+  return colors[Math.abs(hash) % colors.length] ?? colors[0];
+}
 
 export default function ClassWorkspaceClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const classIdOrSlug = searchParams?.get("classId");
-  const { classes: activeClasses, archivedClasses, ready, archiveClass } = useClasses();
+  const { classes: activeClasses, archivedClasses, ready, archiveClass, togglePin, pinnedIds, deleteClass } = useClasses();
   const { transcriptions } = useDashboardData();
 
   const transcriptionCounts = React.useMemo(() => {
@@ -34,9 +94,18 @@ export default function ClassWorkspaceClient() {
     }, {});
   }, [transcriptions]);
 
+  const lastActivityDates = React.useMemo(() => {
+    return transcriptions.reduce<Record<string, string>>((acc, tx) => {
+      if (!tx.classId || !tx.createdAt) return acc;
+      if (!acc[tx.classId] || new Date(tx.createdAt) > new Date(acc[tx.classId])) {
+        acc[tx.classId] = tx.createdAt;
+      }
+      return acc;
+    }, {});
+  }, [transcriptions]);
+
   const [restoreBusyId, setRestoreBusyId] = React.useState<string | null>(null);
   const [restoreError, setRestoreError] = React.useState<string | null>(null);
-  const [restoreMessage, setRestoreMessage] = React.useState<string | null>(null);
 
   const classRecord = React.useMemo(() => {
     if (!classIdOrSlug) return undefined;
@@ -57,7 +126,6 @@ export default function ClassWorkspaceClient() {
   const handleRestore = React.useCallback(
     async (id: string, opts: { select?: boolean } = {}) => {
       setRestoreError(null);
-      setRestoreMessage(null);
       setRestoreBusyId(id);
       const result = await archiveClass(id, false);
       setRestoreBusyId(null);
@@ -68,8 +136,6 @@ export default function ClassWorkspaceClient() {
       if (opts.select) {
         router.replace(`/classes/workspace?classId=${id}`);
         router.refresh();
-      } else {
-        setRestoreMessage("Class restored.");
       }
       return true;
     },
@@ -154,9 +220,13 @@ export default function ClassWorkspaceClient() {
         activeClasses={activeClasses}
         archivedClasses={archivedClasses}
         transcriptionCounts={transcriptionCounts}
+        lastActivityDates={lastActivityDates}
+        pinnedIds={pinnedIds}
         onRestore={handleRestore}
+        onTogglePin={togglePin}
+        onArchive={archiveClass}
+        onDelete={deleteClass}
         restoreBusyId={restoreBusyId}
-        restoreMessage={restoreMessage}
         restoreError={restoreError}
       />
     );
@@ -195,9 +265,13 @@ type ClassWorkspaceLandingProps = {
   activeClasses: ClassItem[];
   archivedClasses: ClassItem[];
   transcriptionCounts: Record<string, number>;
+  lastActivityDates: Record<string, string>;
+  pinnedIds: string[];
   onRestore: (id: string, opts?: { select?: boolean }) => Promise<boolean>;
+  onTogglePin: (id: string) => Promise<void>;
+  onArchive: (id: string, archive: boolean) => Promise<{ success: boolean; error?: string }>;
+  onDelete: (id: string) => Promise<{ success: boolean; error?: string }>;
   restoreBusyId: string | null;
-  restoreMessage: string | null;
   restoreError: string | null;
 };
 
@@ -205,38 +279,185 @@ function ClassWorkspaceLanding({
   activeClasses,
   archivedClasses,
   transcriptionCounts,
+  lastActivityDates,
+  pinnedIds,
   onRestore,
+  onTogglePin,
+  onArchive,
+  onDelete,
   restoreBusyId,
-  restoreMessage,
   restoreError,
 }: ClassWorkspaceLandingProps) {
-  const hasActive = activeClasses.length > 0;
+  const pinnedClasses = React.useMemo(
+    () => activeClasses.filter((cls) => pinnedIds.includes(cls.id)),
+    [activeClasses, pinnedIds]
+  );
+  const unpinnedClasses = React.useMemo(
+    () => activeClasses.filter((cls) => !pinnedIds.includes(cls.id)),
+    [activeClasses, pinnedIds]
+  );
+
+  const hasPinned = pinnedClasses.length > 0;
+  const hasUnpinned = unpinnedClasses.length > 0;
   const hasArchived = archivedClasses.length > 0;
+  const [isArchivedExpanded, setIsArchivedExpanded] = React.useState(false);
 
   return (
-    <div className="flex flex-1 flex-col gap-10 overflow-y-auto p-4 pt-0">
+    <div className="flex flex-1 flex-col gap-10 overflow-y-auto px-1 py-4">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold">Classes workspace</h1>
+        <h1 className="text-2xl font-normal tracking-tight md:text-3xl" style={{ fontFamily: '"Work Sans", sans-serif' }}>
+          Classes workspace
+        </h1>
         <p className="text-sm text-muted-foreground">
           Select a class to dive into its dashboard, or restore one you previously archived.
         </p>
       </div>
 
-      {restoreMessage ? (
-        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-700">
-          {restoreMessage}
-        </div>
-      ) : null}
-
       {restoreError ? (
-        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive animate-in fade-in slide-in-from-top-2 duration-300">
           {restoreError}
         </div>
       ) : null}
 
-      <section className="space-y-4">
-        <div className="space-y-1">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+      {hasPinned && (
+        <section className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-light mb-1" style={{ fontFamily: '"Work Sans", sans-serif' }}>
+              Pinned classes
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Quick access to your most important classes.
+            </p>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {pinnedClasses.map((cls) => {
+              const transcriptCount = transcriptionCounts[cls.id] ?? 0;
+              const lastActivity = lastActivityDates[cls.id];
+              const { color: accentColor, rgb: accentRgb } = getAccentColor(cls.id);
+              const Icon = getClassIcon(cls.code, cls.name);
+              const isPinned = pinnedIds.includes(cls.id);
+
+              return (
+                <div key={cls.id} className="group relative">
+                  <Link
+                    href={`/classes/workspace?classId=${cls.id}`}
+                    className="block"
+                  >
+                    <Card
+                      className="relative overflow-hidden rounded-2xl backdrop-blur-sm bg-background cursor-pointer h-full transition-all duration-300"
+                      style={{
+                        borderWidth: '1px',
+                        borderColor: 'hsl(var(--border) / 0.6)',
+                        borderLeftWidth: '4px',
+                        borderLeftColor: accentColor,
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.borderColor = accentColor;
+                        e.currentTarget.style.borderLeftColor = accentColor;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.borderColor = 'hsl(var(--border) / 0.6)';
+                        e.currentTarget.style.borderLeftColor = accentColor;
+                      }}
+                    >
+                      <CardHeader className="space-y-2.5 p-4">
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                            <div
+                              className="rounded-lg p-2 flex items-center justify-center flex-shrink-0"
+                              style={{ backgroundColor: `color-mix(in srgb, ${accentColor} 15%, transparent)` }}
+                            >
+                              <Icon className="h-4 w-4" style={{ color: accentColor }} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <CardTitle className="text-base font-semibold leading-tight mb-0.5 truncate">
+                                {cls.code}
+                              </CardTitle>
+                              <p className="text-xs text-muted-foreground line-clamp-2">
+                                {cls.name}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge
+                            variant="secondary"
+                            className="rounded-full text-xs font-medium px-2 py-0.5"
+                            style={{
+                              backgroundColor: `color-mix(in srgb, ${accentColor} 10%, transparent)`,
+                              color: accentColor,
+                              borderColor: `color-mix(in srgb, ${accentColor} 30%, transparent)`,
+                            }}
+                          >
+                            {transcriptCount} session{transcriptCount === 1 ? "" : "s"}
+                          </Badge>
+                          {lastActivity && (
+                            <span className="text-xs text-muted-foreground">
+                              • {formatDistanceToNow(new Date(lastActivity), { addSuffix: true })}
+                            </span>
+                          )}
+                        </div>
+                      </CardHeader>
+                    </Card>
+                  </Link>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 hover:bg-accent transition-opacity z-10"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onTogglePin(cls.id);
+                        }}
+                      >
+                        <Pin className="mr-2 h-4 w-4" />
+                        {isPinned ? "Unpin" : "Pin"}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onArchive(cls.id, true);
+                        }}
+                      >
+                        <Archive className="mr-2 h-4 w-4" />
+                        Archive
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onDelete(cls.id);
+                        }}
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="space-y-6">
+        <div>
+          <h2 className="text-2xl font-light mb-1" style={{ fontFamily: '"Work Sans", sans-serif' }}>
             Active classes
           </h2>
           <p className="text-sm text-muted-foreground">
@@ -244,26 +465,126 @@ function ClassWorkspaceLanding({
           </p>
         </div>
 
-        {hasActive ? (
+        {hasUnpinned ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {activeClasses.map((cls) => {
+            {unpinnedClasses.map((cls) => {
               const transcriptCount = transcriptionCounts[cls.id] ?? 0;
+              const lastActivity = lastActivityDates[cls.id];
+              const { color: accentColor, rgb: accentRgb } = getAccentColor(cls.id);
+              const Icon = getClassIcon(cls.code, cls.name);
+              const isPinned = pinnedIds.includes(cls.id);
+
               return (
-                <Card key={cls.id} className="border-border/80">
-                  <CardHeader className="space-y-1">
-                    <CardTitle className="text-base">
-                      {cls.code} — {cls.name}
-                    </CardTitle>
-                    <CardDescription>
-                      {transcriptCount} transcription{transcriptCount === 1 ? "" : "s"} captured
-                    </CardDescription>
-                  </CardHeader>
-                  <CardFooter>
-                    <Button asChild size="sm">
-                      <Link href={`/classes/workspace?classId=${cls.id}`}>Open workspace</Link>
-                    </Button>
-                  </CardFooter>
-                </Card>
+                <div key={cls.id} className="group relative">
+                  <Link
+                    href={`/classes/workspace?classId=${cls.id}`}
+                    className="block"
+                  >
+                    <Card
+                      className="relative overflow-hidden rounded-2xl backdrop-blur-sm bg-background cursor-pointer h-full transition-all duration-300"
+                      style={{
+                        borderWidth: '1px',
+                        borderColor: 'hsl(var(--border) / 0.6)',
+                        borderLeftWidth: '4px',
+                        borderLeftColor: accentColor,
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.borderColor = accentColor;
+                        e.currentTarget.style.borderLeftColor = accentColor;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.borderColor = 'hsl(var(--border) / 0.6)';
+                        e.currentTarget.style.borderLeftColor = accentColor;
+                      }}
+                    >
+                      <CardHeader className="space-y-2.5 p-4">
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                            <div
+                              className="rounded-lg p-2 flex items-center justify-center flex-shrink-0"
+                              style={{ backgroundColor: `color-mix(in srgb, ${accentColor} 15%, transparent)` }}
+                            >
+                              <Icon className="h-4 w-4" style={{ color: accentColor }} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <CardTitle className="text-base font-semibold leading-tight mb-0.5 truncate">
+                                {cls.code}
+                              </CardTitle>
+                              <p className="text-xs text-muted-foreground line-clamp-2">
+                                {cls.name}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge
+                            variant="secondary"
+                            className="rounded-full text-xs font-medium px-2 py-0.5"
+                            style={{
+                              backgroundColor: `color-mix(in srgb, ${accentColor} 10%, transparent)`,
+                              color: accentColor,
+                              borderColor: `color-mix(in srgb, ${accentColor} 30%, transparent)`,
+                            }}
+                          >
+                            {transcriptCount} session{transcriptCount === 1 ? "" : "s"}
+                          </Badge>
+                          {lastActivity && (
+                            <span className="text-xs text-muted-foreground">
+                              • {formatDistanceToNow(new Date(lastActivity), { addSuffix: true })}
+                            </span>
+                          )}
+                        </div>
+                      </CardHeader>
+                    </Card>
+                  </Link>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 hover:bg-accent transition-opacity z-10"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onTogglePin(cls.id);
+                        }}
+                      >
+                        <Pin className="mr-2 h-4 w-4" />
+                        {isPinned ? "Unpin" : "Pin"}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onArchive(cls.id, true);
+                        }}
+                      >
+                        <Archive className="mr-2 h-4 w-4" />
+                        Archive
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onDelete(cls.id);
+                        }}
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               );
             })}
           </div>
@@ -279,60 +600,154 @@ function ClassWorkspaceLanding({
         )}
       </section>
 
-      <section className="space-y-4">
-        <div className="space-y-1">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Archived classes
-          </h2>
-          <p className="text-sm text-muted-foreground">
+      <section className="space-y-6 pb-6">
+        <button
+          type="button"
+          onClick={() => setIsArchivedExpanded(!isArchivedExpanded)}
+          className="w-full text-left group"
+        >
+          <div className="flex items-center gap-2">
+            {isArchivedExpanded ? (
+              <ChevronDown className="h-5 w-5 text-muted-foreground transition-transform" />
+            ) : (
+              <ChevronRight className="h-5 w-5 text-muted-foreground transition-transform" />
+            )}
+            <h2 className="text-2xl font-light mb-1" style={{ fontFamily: '"Work Sans", sans-serif' }}>
+              Archived classes
+            </h2>
+          </div>
+          <p className="text-sm text-muted-foreground ml-7">
             Archived classes are hidden from the workspace but keep their transcripts intact. Restore them
             whenever you need to pick things back up.
           </p>
-        </div>
+        </button>
 
-        {hasArchived ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {archivedClasses.map((cls) => {
-              const transcriptCount = transcriptionCounts[cls.id] ?? 0;
-              const restoring = restoreBusyId === cls.id;
-              return (
-                <Card key={`arch-${cls.id}`} className="border-border/60">
-                  <CardHeader className="space-y-1">
-                    <CardTitle className="text-base">
-                      {cls.code} — {cls.name}
-                    </CardTitle>
-                    <CardDescription>
-                      {transcriptCount} transcription{transcriptCount === 1 ? "" : "s"} saved
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="text-sm text-muted-foreground">
-                    <p>This class is archived. Restore it to bring it back into your workspace.</p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={restoring}
-                      onClick={() => {
-                        void onRestore(cls.id);
-                      }}
-                    >
-                      {restoring ? "Restoring…" : "Restore"}
-                    </Button>
-                  </CardFooter>
-                </Card>
-              );
-            })}
+        {isArchivedExpanded && (
+          <div className="ml-7">
+            {hasArchived ? (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {archivedClasses.map((cls) => {
+                  const transcriptCount = transcriptionCounts[cls.id] ?? 0;
+                  const lastActivity = lastActivityDates[cls.id];
+                  const restoring = restoreBusyId === cls.id;
+                  const { color: accentColor, rgb: accentRgb } = getAccentColor(cls.id);
+                  const Icon = getClassIcon(cls.code, cls.name);
+
+                  return (
+                    <div key={`arch-${cls.id}`} className="group relative">
+                      <Card
+                        className="relative overflow-hidden border-border/40 rounded-2xl backdrop-blur-sm bg-background transition-all duration-300 hover:border-border/60 opacity-75 hover:opacity-100"
+                        style={{
+                          borderLeftWidth: '4px',
+                          borderLeftColor: `color-mix(in srgb, ${accentColor} 50%, gray)`,
+                        }}
+                      >
+                        <CardHeader className="space-y-2.5 p-4 pb-3">
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                              <div
+                                className="rounded-lg p-2 flex items-center justify-center flex-shrink-0 opacity-60"
+                                style={{ backgroundColor: `color-mix(in srgb, ${accentColor} 10%, transparent)` }}
+                              >
+                                <Icon className="h-4 w-4" style={{ color: `color-mix(in srgb, ${accentColor} 70%, gray)` }} />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <CardTitle className="text-base font-semibold leading-tight mb-0.5 truncate text-muted-foreground">
+                                  {cls.code}
+                                </CardTitle>
+                                <p className="text-xs text-muted-foreground/70 line-clamp-2">
+                                  {cls.name}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Badge
+                              variant="outline"
+                              className="rounded-full text-xs font-medium opacity-70 px-2 py-0.5"
+                            >
+                              {transcriptCount} session{transcriptCount === 1 ? "" : "s"}
+                            </Badge>
+                            {lastActivity && (
+                              <span className="text-xs text-muted-foreground/60">
+                                • {formatDistanceToNow(new Date(lastActivity), { addSuffix: true })}
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="text-xs text-muted-foreground/60 italic">
+                            Archived — restore to access
+                          </p>
+                        </CardHeader>
+
+                        <CardFooter className="pt-0 px-4 pb-4">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={restoring}
+                            onClick={() => {
+                              void onRestore(cls.id);
+                            }}
+                            className="w-full rounded-lg font-medium transition-all hover:bg-accent"
+                          >
+                            {restoring ? "Restoring…" : "Restore class"}
+                          </Button>
+                        </CardFooter>
+                      </Card>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 hover:bg-accent transition-opacity z-10"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                            }}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                          <DropdownMenuItem
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void onRestore(cls.id);
+                            }}
+                            disabled={restoring}
+                          >
+                            <Archive className="mr-2 h-4 w-4" />
+                            Restore
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void onDelete(cls.id);
+                            }}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <Card className="border-dashed border-border/80">
+                <CardHeader>
+                  <CardTitle className="text-base">No archived classes</CardTitle>
+                  <CardDescription>
+                    Archive a class from its dashboard settings when you want to hide it without deleting anything.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
+            )}
           </div>
-        ) : (
-          <Card className="border-dashed border-border/80">
-            <CardHeader>
-              <CardTitle className="text-base">No archived classes</CardTitle>
-              <CardDescription>
-                Archive a class from its dashboard settings when you want to hide it without deleting anything.
-              </CardDescription>
-            </CardHeader>
-          </Card>
         )}
       </section>
     </div>
