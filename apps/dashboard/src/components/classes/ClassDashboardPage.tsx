@@ -1383,7 +1383,6 @@ function SettingsPanel({ detail, onArchiveClass, onDeleteClass, archiveBusy = fa
   const { classInfo, permissions } = detail;
   const [name, setName] = React.useState(classInfo.name);
   const [code, setCode] = React.useState(classInfo.code ?? "");
-  const [semester, setSemester] = React.useState(classInfo.semester ?? "");
   const [language, setLanguage] = React.useState(classInfo.metadata?.defaultLanguage ?? "en");
   const [diarisation, setDiarisation] = React.useState(true);
   const [autoNaming, setAutoNaming] = React.useState("{date} — {title}");
