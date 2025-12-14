@@ -14,7 +14,6 @@ import {
   SidebarMenuButton,
 } from "@/components/ui/sidebar";
 import { NavClasses } from "@/components/sidebar/nav-classes";
-import { openGeneralSettingsDialog } from "@/components/sidebar/GeneralSettingsDialogue";
 
 type NavItemConfig = Omit<NavItem, "isActive" | "items"> & { items?: NavItemConfig[] };
 
@@ -30,11 +29,7 @@ const NAV_MAIN_CONFIG: NavItemConfig[] = [
       { title: "Model context", url: "/transcriptions/context" },
     ],
   },
-  {
-    title: "Settings",
-    icon: Settings2,
-    items: [{ title: "General", action: "open-general-settings" }],
-  },
+  { title: "General Settings", url: "/settings", icon: Settings2 },
 ];
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
@@ -60,16 +55,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
 
       <SidebarContent>
-        <NavMain
-          items={navMainItems}
-          onLeafClick={(item) => {
-            if (item.action === "open-general-settings") {
-              openGeneralSettingsDialog();
-              return true;
-            }
-            return false;
-          }}
-        />
+        <NavMain items={navMainItems} />
         <NavClasses />
       </SidebarContent>
 

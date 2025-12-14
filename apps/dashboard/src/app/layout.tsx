@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ClassesProvider } from "@/lib/classes/provider";
 import { DashboardDataProvider } from "@/lib/dashboard/provider";
-import GeneralSettingsDialog from "@/components/sidebar/GeneralSettingsDialogue"; // <-- mount once globally
 import { TranscriptionStreamProvider } from "@/lib/transcription/stream-provider";
 import { SEED_CLASSES } from "@/lib/seed/data";
 
@@ -23,8 +22,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <DashboardDataProvider>
             <TranscriptionStreamProvider>
               {children}
-              {/* Render once so the sidebar can open it from anywhere */}
-              <GeneralSettingsDialog />
             </TranscriptionStreamProvider>
           </DashboardDataProvider>
         </ClassesProvider>

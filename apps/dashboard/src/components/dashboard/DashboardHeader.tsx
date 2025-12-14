@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Mic, Search, Bell, CalendarDays, NotebookPen, Settings2, X, BookOpen, Home } from "lucide-react";
+import { Mic, Search, Bell, CalendarDays, NotebookPen, X, BookOpen, Home } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,6 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useThemeSwitcher } from "@/lib/ui/useThemeSwitcher";
 import { useTranscriptionLauncher, type LaunchOutcome } from "@/lib/transcription/use-launcher";
-import { openGeneralSettingsDialog } from "@/components/sidebar/GeneralSettingsDialogue";
 import { useDashboardData } from "@/lib/dashboard/provider";
 import { useClasses } from "@/lib/classes/provider";
 export default function DashboardHeader({
@@ -241,22 +240,6 @@ export default function DashboardHeader({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Manual note</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="rounded-full"
-                    onClick={() => openGeneralSettingsDialog()}
-                  >
-                    <Settings2 className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Settings</TooltipContent>
               </Tooltip>
             </TooltipProvider>
           </div>
