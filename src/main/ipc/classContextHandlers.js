@@ -158,6 +158,32 @@ function setupClassContextHandlers() {
       return { success: false, error: String(error?.message ?? error) };
     }
   });
+
+  // Get extracted content for a source (for preview)
+  ipcMain.handle('class-context:get-content', (_evt, payload) => {
+    try {
+      ensureTranscriptStorage();
+      const sourceId = payload && typeof payload.sourceId === 'string' ? payload.sourceId : null;
+      if (!sourceId) throw new Error('sourceId is required');
+
+      const segments = services.transcriptStorage.getSegmentsBySource(sourceId);
+      // Reconstruct the full text from segments
+      const content = segments
+        .sort((a, b) => a.orderIndex - b.orderIndex)
+        .map((seg) => seg.text)
+        .join('\n\n');
+
+      return {
+        success: true,
+        content,
+        segmentCount: segments.length,
+        lineCount: content.split('\n').length,
+      };
+    } catch (error) {
+      console.error('[ClassContext] Get content handler failed:', error);
+      return { success: false, error: String(error?.message ?? error) };
+    }
+  });
 }
 
 module.exports = { setupClassContextHandlers };

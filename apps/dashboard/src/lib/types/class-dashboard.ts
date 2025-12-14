@@ -17,6 +17,9 @@ export type ClassMetadata = {
   meetLink?: string;
   schedule?: ClassScheduleEntry[];
   defaultLanguage?: string;
+  customInstructions?: string;
+  diarisation?: boolean;
+  autoNamingPattern?: string;
 };
 
 export type ClassDetail = {

@@ -28,29 +28,29 @@ contextBridge.exposeInMainWorld('electronAPI', {
   closeWindow: () => ipcRenderer.invoke('window-close'),
   minimizeWindow: () => ipcRenderer.invoke('window-minimize'),
   toggleAlwaysOnTop: () => ipcRenderer.invoke('toggle-always-on-top'),
-  
+
   // Window position (for dragging)
   moveWindow: (deltaX, deltaY) => ipcRenderer.send('window-move', deltaX, deltaY),
-  
+
   // Window resize
   resizeWindow: (width, height) => ipcRenderer.send('window-resize', width, height),
-  
+
   // Window state queries
   isAlwaysOnTop: () => ipcRenderer.invoke('is-always-on-top'),
   getWindowBounds: () => ipcRenderer.invoke('get-window-bounds'),
   toggleMaximizeWindow: () => ipcRenderer.invoke('window-toggle-maximize'),
   isWindowMaximized: () => ipcRenderer.invoke('window-is-maximized'),
   onWindowStateChange: (callback) => {
-    if (typeof callback !== 'function') return () => {};
+    if (typeof callback !== 'function') return () => { };
     return on('window:maximize-changed', (_event, state) => callback(state));
   },
-  
+
   // Transcription features
   startTranscription: (metadata) => ipcRenderer.invoke('start-transcription', metadata),
   stopTranscription: () => ipcRenderer.invoke('stop-transcription'),
   sendAudioData: (audioData) => ipcRenderer.invoke('send-audio-data', audioData),
   getTranscriptionStatus: () => ipcRenderer.invoke('get-transcription-status'),
-  
+
   // Transcription event listeners
   onTranscriptionData: (callback) => ipcRenderer.on('transcription-data', (event, data) => callback(data)),
   onTranscriptionStatus: (callback) => ipcRenderer.on('transcription-status', (event, status) => callback(status)),
@@ -58,7 +58,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onTranscriptionConnected: (callback) => ipcRenderer.on('transcription-connected', () => callback()),
   onTranscriptionDisconnected: (callback) => ipcRenderer.on('transcription-disconnected', () => callback()),
   onConnectionQualityChange: (callback) => ipcRenderer.on('connection-quality-change', (event, data) => callback(data)),
-  
+
   // Cleanup event listeners
   removeTranscriptionListeners: () => {
     ipcRenderer.removeAllListeners('transcription-data');
@@ -68,15 +68,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.removeAllListeners('transcription-disconnected');
     ipcRenderer.removeAllListeners('connection-quality-change');
   },
-  
+
   // Settings and configuration
   getSettings: () => ipcRenderer.invoke('get-settings'),
   updateSettings: (settings) => ipcRenderer.invoke('update-settings', settings),
   onSettingsUpdated: (callback) => {
-    if (typeof callback !== 'function') return () => {};
+    if (typeof callback !== 'function') return () => { };
     return on('settings:updated', (_event, snapshot) => callback(snapshot));
   },
-  
+
   // Development utilities
   openDevTools: () => ipcRenderer.invoke('open-dev-tools'),
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
@@ -189,7 +189,7 @@ contextBridge.exposeInMainWorld("transcriptStorage", {
 
 contextBridge.exposeInMainWorld("transcriptionEvents", {
   onUpdate: (callback) => {
-    if (typeof callback !== 'function') return () => {};
+    if (typeof callback !== 'function') return () => { };
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on('transcription-record:update', handler);
     return () => ipcRenderer.removeListener('transcription-record:update', handler);
@@ -199,6 +199,30 @@ contextBridge.exposeInMainWorld("transcriptionEvents", {
 contextBridge.exposeInMainWorld("modelContext", {
   get: () => ipcRenderer.invoke("model-context:get"),
   save: (settings) => ipcRenderer.invoke("model-context:save", settings),
+});
+
+/**
+ * Class Context / Reference Materials API
+ * For managing uploaded files and context sources per class
+ */
+contextBridge.exposeInMainWorld("classContext", {
+  // List all context sources (uploaded files) for a class
+  list: (classId) => ipcRenderer.invoke("class-context:list", { classId }),
+  // Ingest a new file (text extracted from PDF/DOCX etc.)
+  ingest: (payload) => ipcRenderer.invoke("class-context:ingest", payload),
+  // Remove a context source by ID
+  remove: (classId, sourceId) => ipcRenderer.invoke("class-context:remove-source", { classId, sourceId }),
+  // Get primer segments for AI context
+  primer: (classId, limit) => ipcRenderer.invoke("class-context:primer", { classId, limit }),
+  // Get extracted content for a source (for preview)
+  getContent: (sourceId) => ipcRenderer.invoke("class-context:get-content", { sourceId }),
+  // Event listeners
+  onRemoved: (callback) => {
+    if (typeof callback !== 'function') return () => { };
+    const handler = (_event, payload) => callback(payload);
+    ipcRenderer.on('class-context:removed', handler);
+    return () => ipcRenderer.removeListener('class-context:removed', handler);
+  },
 });
 
 /**
