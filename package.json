@@ -1,7 +1,7 @@
 {
   "name": "classpartner",
   "productName": "Classpartner",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Transparent overlay window for classroom transcription and assistance",
   "main": "src/index.js",
   "scripts": {
