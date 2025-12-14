@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useClasses } from "@/lib/classes/provider";
 import { useDashboardData } from "@/lib/dashboard/provider";
-import { ArrowRight, BookOpen, Plus } from "lucide-react";
+import { BookOpen, Plus } from "lucide-react";
 
 export default function ClassesOverviewCard({ className = "" }: { className?: string }) {
   const { ready, classes } = useClasses();

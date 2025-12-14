@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { Banana, Calendar, House, BookOpen, Settings2, Utensils } from "lucide-react";
+import { Calendar, House, BookOpen, Settings2, Utensils } from "lucide-react";
 import { NavMain, type NavItem } from "@/components/sidebar/nav-main";
 import {
   Sidebar,

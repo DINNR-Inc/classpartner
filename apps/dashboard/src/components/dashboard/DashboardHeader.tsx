@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Mic, Search, Bell, CalendarDays, NotebookPen, X, BookOpen, Home } from "lucide-react";
+import { Search, Bell, CalendarDays, NotebookPen, X, BookOpen, Home } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ export default function DashboardHeader({
   onNewTranscription?: (context: LaunchOutcome) => void | Promise<void>;
 }) {
   const { setTheme } = useThemeSwitcher();
-  const { launch, launching, dialog } = useTranscriptionLauncher({ onLaunch: onNewTranscription });
+  const { dialog } = useTranscriptionLauncher({ onLaunch: onNewTranscription });
   const router = useRouter();
   const { state } = useSidebar();
   const { transcriptions } = useDashboardData();

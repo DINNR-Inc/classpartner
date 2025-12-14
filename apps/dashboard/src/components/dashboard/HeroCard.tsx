@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Mic, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import Image from "next/image";
+import { Mic } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useTranscriptionLauncher, type LaunchOutcome } from "@/lib/transcription/use-launcher";
 import { cn } from "@/lib/utils";
@@ -64,10 +64,13 @@ export default function HeroCard({ className, onNewTranscription }: HeroCardProp
                 <div className="relative p-1 rounded-2xl bg-gradient-to-br from-white/20 via-white/10 to-white/5 shadow-[0_8px_32px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.08)] backdrop-blur-sm">
                   {/* Inner shadow for depth */}
                   <div className="relative rounded-xl overflow-hidden shadow-[inset_0_1px_2px_rgba(255,255,255,0.1),0_20px_40px_rgba(0,0,0,0.2),0_10px_20px_rgba(0,0,0,0.15)]">
-                    <img
+                    <Image
                       src="/hero.jpg"
                       alt="Live transcription interface"
+                      width={640}
+                      height={480}
                       className="w-full h-auto object-cover object-top rounded-xl"
+                      priority
                     />
                   </div>
                 </div>
