@@ -245,7 +245,6 @@ export function ClassesProvider({ children, seed = [] }: ClassesProviderProps) {
 
       if (useBridge && bridge && nextClass) {
         try {
-          // @ts-expect-error - bridge is injected via preload at runtime
           const res = await bridge.saveClass(classItemToBridgePayload(nextClass));
           if (res?.success && res.class) {
             const mapped = mapBridgeClassRecord(res.class);

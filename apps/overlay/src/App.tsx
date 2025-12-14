@@ -1,4 +1,4 @@
-
+import { useState, useEffect } from 'react';
 import {
   ResizableHandle,
   ResizablePanel,
@@ -14,6 +14,9 @@ import { useAIAnalysis } from '@/hooks/useAIAnalysis';
 
 
 function App() {
+  const [selectedDevice, setSelectedDevice] = useState<string>("");
+  const [isMuted, setIsMuted] = useState(false);
+
   const {
     interimText,
     finalSegments,
@@ -36,12 +39,17 @@ function App() {
     queryAI,
   } = useAIAnalysis();
 
+  // Sync mute state with mic gain
+  useEffect(() => {
+    updateMicGain(isMuted ? 0 : 1);
+  }, [isMuted, updateMicGain]);
+
   const handleRecordToggle = async () => {
     if (isRecording) {
       await stopRecording();
     } else {
       // Don't clear transcript - preserve previous session for context
-      await startRecording();
+      await startRecording(selectedDevice);
     }
   };
 
@@ -54,8 +62,12 @@ function App() {
         connectionStatus={connectionStatus}
         connectionQuality={connectionQuality}
         micGain={micGain}
-        onRecordToggle={handleRecordToggle}
         onMicGainChange={updateMicGain}
+        selectedDevice={selectedDevice}
+        onDeviceChange={setSelectedDevice}
+        isMuted={isMuted}
+        onMutedChange={setIsMuted}
+        onRecordToggle={handleRecordToggle}
       />
 
       {/* Main Content */}

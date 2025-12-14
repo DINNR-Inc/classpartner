@@ -20,10 +20,12 @@ class AudioService {
     }
   }
 
-  async startRecording(micGain: number = 1.0): Promise<boolean> {
+
+  async startRecording(deviceId?: string, micGain: number = 1.0): Promise<boolean> {
     try {
       this.mediaStream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          deviceId: deviceId ? { exact: deviceId } : undefined,
           channelCount: 1,
           sampleRate: 16000,
           echoCancellation: true,
@@ -112,7 +114,7 @@ export function useRecording() {
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const audioServiceRef = useRef<AudioService>(new AudioService());
 
-  const startRecording = useCallback(async () => {
+  const startRecording = useCallback(async (deviceId?: string) => {
     if (!window.transcription || !window.electronAPI) {
       console.error('Electron APIs not available');
       return false;
@@ -134,7 +136,7 @@ export function useRecording() {
       setCurrentSessionId(result.sessionId || null);
 
       // Start audio recording
-      const audioStarted = await audioServiceRef.current.startRecording(micGain);
+      const audioStarted = await audioServiceRef.current.startRecording(deviceId, micGain);
       if (!audioStarted) {
         await window.electronAPI.stopTranscription();
         throw new Error('Failed to start audio recording');
