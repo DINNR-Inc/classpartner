@@ -66,7 +66,7 @@ export function ContextPanel({ classId, canEdit, initialInstructions = "", onSav
         setPreviewLineCount(0);
 
         try {
-            // @ts-expect-error - window.classContext is injected via the preload bridge at runtime
+
             const bridge = typeof window !== "undefined" ? window.classContext : undefined;
             if (!bridge?.getContent) {
                 throw new Error("Preview not available in this environment");

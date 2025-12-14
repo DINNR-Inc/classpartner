@@ -1,140 +1,181 @@
-import { Settings, Download } from 'lucide-react';
-import { Button } from './ui/button';
-import { cn } from '@/lib/utils';
+import { Disc, Pause } from "lucide-react"
+
+import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { LiveWaveform } from "@/components/ui/live-waveform"
+import { MicSelector } from "@/components/ui/mic-selector"
+import { Separator } from "@/components/ui/separator"
 
 interface HeaderBarProps {
   isRecording: boolean;
   connectionStatus: 'disconnected' | 'connecting' | 'connected' | 'error';
   connectionQuality: { quality: 'good' | 'fair' | 'poor'; latency?: number } | null;
+  selectedDevice: string;
+  onDeviceChange: (deviceId: string) => void;
+  isMuted: boolean;
+  onMutedChange: (muted: boolean) => void;
   micGain: number;
-  onRecordToggle: () => void;
   onMicGainChange: (gain: number) => void;
+  onRecordToggle: () => void;
 }
 
 export function HeaderBar({
   isRecording,
   connectionStatus,
   connectionQuality,
+  selectedDevice,
+  onDeviceChange,
+  isMuted,
+  onMutedChange,
   micGain,
-  onRecordToggle,
   onMicGainChange,
+  onRecordToggle,
 }: HeaderBarProps) {
-  const handleSettings = () => {
-    console.log('Settings clicked');
-  };
 
-  const handleDownload = () => {
-    console.log('Download clicked');
-  };
+  // Map app state to UI state for waveform
+  // If recording but muted, we might want to show flat line or something, 
+  // but LiveWaveform takes "active" prop.
+  // App "isRecording" implies we are sending audio.
 
-  const getStatusColor = () => {
-    switch (connectionStatus) {
-      case 'connected':
-        return connectionQuality?.quality === 'poor' ? 'bg-red-500' : 'bg-emerald-500';
-      case 'connecting':
-        return 'bg-amber-500';
-      case 'error':
-        return 'bg-red-500';
-      default:
-        return 'bg-gray-500';
-    }
-  };
+  const showWaveform = isRecording && !isMuted;
+  const showProcessing = connectionStatus === 'connecting';
+  // Maybe connecting = processing visual?
 
-  const getStatusText = () => {
-    if (connectionStatus === 'connected' && connectionQuality?.latency) {
-      return `Connected`;
-    }
-    return connectionStatus.charAt(0).toUpperCase() + connectionStatus.slice(1);
+  // Visual feedback for connection quality
+  const getBarColor = () => {
+    if (!isRecording) return undefined;
+    if (connectionQuality?.quality === 'poor') return '#ef4444'; // red-500
+    if (connectionQuality?.quality === 'fair') return '#eab308'; // yellow-500
+    return undefined; // use default text color
   };
 
   return (
     <div
-      className="h-[52px] flex items-center justify-center pl-[80px] pr-4 border-b border-white/10"
+      className="flex w-full items-center justify-center p-2 border-b border-white/10 bg-background/80 backdrop-blur-md"
       style={{ WebkitAppRegion: 'drag' } as any}
     >
-      {/* All controls centered - pl-[80px] leaves room for native traffic lights */}
-      <div
-        className="flex items-center gap-3"
-        style={{ WebkitAppRegion: 'no-drag' } as any}
-      >
-        {/* Start/Stop button - pill shaped */}
-        <button
-          onClick={onRecordToggle}
-          className={cn(
-            "h-8 px-4 rounded-full flex items-center gap-2 text-[12px] font-medium transition-all",
-            isRecording
-              ? "bg-red-600/90 text-white hover:bg-red-600"
-              : "bg-zinc-800 text-white hover:bg-zinc-700 border border-white/10"
-          )}
-        >
-          <div className={cn(
-            "size-2 rounded-full",
-            isRecording ? "bg-white animate-pulse" : "bg-red-500"
-          )} />
-          <span>{isRecording ? 'Stop' : 'Start'}</span>
-        </button>
+      <div className="w-full max-w-4xl mx-auto flex items-center justify-center">
+        <Card className="m-0 w-full border-0 shadow-none bg-transparent">
+          <div className="flex items-center justify-between gap-3 p-1">
 
-        {/* Download button */}
-        <Button
-          size="icon"
-          variant="ghost"
-          className="size-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-white/10"
-          onClick={handleDownload}
-        >
-          <Download className="size-4 text-white/70" />
-        </Button>
+            {/* Waveform Visualization Area - Takes available space */}
+            <div className="flex-1 min-w-0" style={{ WebkitAppRegion: 'no-drag' } as any}>
+              <div
+                className={cn(
+                  "relative h-8 md:h-10 rounded-full px-2 w-full overflow-hidden",
+                  "bg-secondary/40 border border-white/5 backdrop-blur-sm"
+                )}
+              >
+                {/* Waveform fills the entire container */}
+                <LiveWaveform
+                  active={showWaveform}
+                  processing={showProcessing}
+                  deviceId={selectedDevice}
+                  barColor={getBarColor()}
+                  barWidth={3}
+                  barGap={1}
+                  barRadius={4}
+                  fadeEdges={true}
+                  fadeWidth={24}
+                  sensitivity={1.8}
+                  smoothingTimeConstant={0.85}
+                  height="100%"
+                  historySize={300}
+                  mode="static"
+                  className={cn(
+                    "absolute inset-0 transition-opacity duration-300",
+                    !isRecording && "opacity-0"
+                  )}
+                />
+                {!isRecording && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-foreground/50 text-[10px] font-medium whitespace-nowrap">
+                      Start Recording
+                    </span>
+                  </div>
+                )}
+                {/* Connection Status Text fallback if needed */}
+                {connectionStatus === 'error' && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-background/80">
+                    <span className="text-red-500 text-[10px] font-medium whitespace-nowrap">
+                      Connection Error
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
 
-        {/* Settings button */}
-        <Button
-          size="icon"
-          variant="ghost"
-          className="size-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-white/10"
-          onClick={handleSettings}
-        >
-          <Settings className="size-4 text-white/70" />
-        </Button>
+            {/* Controls */}
+            <div className="flex items-center gap-2 shrink-0" style={{ WebkitAppRegion: 'no-drag' } as any}>
 
-        {/* Divider */}
-        <div className="w-px h-5 bg-white/10" />
+              {/* Mic Boost Slider */}
+              <div className="flex items-center gap-2 px-2">
+                <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">Boost</span>
+                <div className="relative w-16 h-1 bg-white/10 rounded-full group cursor-pointer">
+                  <input
+                    type="range"
+                    min="0.5"
+                    max="2"
+                    step="0.1"
+                    value={micGain}
+                    onChange={(e) => onMicGainChange(parseFloat(e.target.value))}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                    title={`Mic Gain: ${micGain.toFixed(1)}x`}
+                  />
+                  <div
+                    className="absolute left-0 top-0 h-full bg-primary rounded-full transition-all group-hover:bg-primary/90"
+                    style={{ width: `${((micGain - 0.5) / 1.5) * 100}%` }}
+                  />
+                  <div
+                    className="absolute top-1/2 -translate-y-1/2 size-2.5 bg-white rounded-full shadow-md border border-white/20 pointer-events-none transition-transform group-hover:scale-110"
+                    style={{ left: `calc(${((micGain - 0.5) / 1.5) * 100}% - 5px)` }}
+                  />
+                </div>
+              </div>
 
-        {/* Mic slider */}
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-white/50 font-medium">Mic</span>
-          <div className="relative w-20 h-1 bg-white/10 rounded-full">
-            <input
-              type="range"
-              min="0.5"
-              max="2"
-              step="0.1"
-              value={micGain}
-              onChange={(e) => onMicGainChange(parseFloat(e.target.value))}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            />
-            <div
-              className="absolute left-0 top-0 h-full bg-blue-500 rounded-full"
-              style={{ width: `${((micGain - 0.5) / 1.5) * 100}%` }}
-            />
-            <div
-              className="absolute top-1/2 -translate-y-1/2 size-3 bg-white rounded-full shadow-md border border-white/20"
-              style={{ left: `calc(${((micGain - 0.5) / 1.5) * 100}% - 6px)` }}
-            />
+              <Separator orientation="vertical" className="mx-1 h-6 bg-white/10" />
+
+              <MicSelector
+                value={selectedDevice}
+                onValueChange={onDeviceChange}
+                muted={isMuted}
+                onMutedChange={onMutedChange}
+                disabled={isRecording}
+              // Usually we can change mic while recording in some apps, 
+              // but here changing device might require restart of stream.
+              // Safe to disable while recording for now.
+              />
+
+              <Separator orientation="vertical" className="mx-1 h-6 bg-white/10" />
+
+              {!isRecording ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onRecordToggle}
+                  disabled={isMuted || connectionStatus === 'connecting'}
+                  aria-label="Start recording"
+                  className="hover:bg-white/10"
+                >
+                  <Disc className="h-5 w-5 text-red-500" />
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onRecordToggle}
+                  disabled={connectionStatus === 'connecting'}
+                  aria-label="Stop recording"
+                  className="hover:bg-white/10"
+                >
+                  <Pause className="h-5 w-5 text-red-500 animate-pulse" />
+                </Button>
+              )}
+            </div>
           </div>
-          <span className="text-[11px] text-white/70 font-medium min-w-[28px]">
-            {micGain.toFixed(1)}x
-          </span>
-        </div>
-
-        {/* Divider */}
-        <div className="w-px h-5 bg-white/10" />
-
-        {/* Connection Status */}
-        <div className="flex items-center gap-1.5">
-          <div className={cn("size-2 rounded-full", getStatusColor())} />
-          <span className="text-[11px] text-white/70 font-medium">
-            {getStatusText()}
-          </span>
-        </div>
+        </Card>
       </div>
     </div>
-  );
+  )
 }
