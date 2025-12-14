@@ -190,6 +190,10 @@ class TranscriptStorage {
     return this.contextRepo.getClassContextPrimer(classId, limit);
   }
 
+  getSegmentsBySource(sourceId) {
+    return this.contextRepo.getSegmentsBySource(sourceId);
+  }
+
   // ===== Export Operations (delegate to ExportService) =====
 
   exportAsText(sessionId) {

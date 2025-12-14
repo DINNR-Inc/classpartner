@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import type { ClassMetadata } from "@/lib/types/class-dashboard";
 
 export type ClassItem = {
   id: string;
@@ -10,6 +11,7 @@ export type ClassItem = {
   /** optional count shown in UI; defaults to 0 when missing */
   transcriptions?: number;
   archived?: boolean;
+  metadata?: ClassMetadata;
 };
 
 type ClassesContextValue = {
@@ -19,6 +21,7 @@ type ClassesContextValue = {
   pinnedIds: string[];
   addClass: (item: ClassItem) => void;
   renameClass: (id: string, patch: Pick<ClassItem, "code" | "name">) => void;
+  updateClass: (id: string, patch: Partial<ClassItem>) => Promise<void>;
   deleteClass: (id: string) => Promise<{ success: boolean; error?: string }>;
   archiveClass: (id: string, archived?: boolean) => Promise<{ success: boolean; error?: string }>;
   togglePin: (id: string) => void;
@@ -53,12 +56,12 @@ export function ClassesProvider({ children, seed = [] }: ClassesProviderProps) {
         try {
           const rawPins = localStorage.getItem(LS_PINNED);
           if (rawPins) storedPins = JSON.parse(rawPins);
-        } catch {}
+        } catch { }
 
         try {
           const rawClasses = localStorage.getItem(LS_CLASSES);
           if (rawClasses) storedClasses = JSON.parse(rawClasses);
-        } catch {}
+        } catch { }
       }
 
       if (useBridge && bridge) {
@@ -108,9 +111,9 @@ export function ClassesProvider({ children, seed = [] }: ClassesProviderProps) {
             }
           }
 
-      if (!cancelled) {
-        setAllClasses(items);
-      }
+          if (!cancelled) {
+            setAllClasses(items);
+          }
         } catch (error) {
           console.error("[ClassesProvider] Failed to load classes from SQLite:", error);
           if (!cancelled) {
@@ -157,7 +160,7 @@ export function ClassesProvider({ children, seed = [] }: ClassesProviderProps) {
     [allClasses]
   );
 
-const addClass = React.useCallback(
+  const addClass = React.useCallback(
     (item: ClassItem) => {
       console.log("[ClassesProvider] addClass called:", item);
       const nextItem: ClassItem = { ...item, archived: Boolean(item.archived) };
@@ -207,6 +210,50 @@ const addClass = React.useCallback(
             }
           })
           .catch((error) => console.error("[ClassesProvider] Failed to rename class:", error));
+      }
+    },
+    [bridge, useBridge]
+  );
+
+  const updateClass = React.useCallback(
+    async (id: string, patch: Partial<ClassItem>) => {
+      let nextClass: ClassItem | null = null;
+      setAllClasses((prev) =>
+        prev.map((c) => {
+          if (c.id !== id) return c;
+
+          let newSlug = c.slug;
+          if (patch.code || patch.name) {
+            const newCode = patch.code ?? c.code;
+            const newName = patch.name ?? c.name;
+            newSlug = slugify(`${newCode}-${newName}`);
+          }
+
+          const updated: ClassItem = {
+            ...c,
+            ...patch,
+            slug: newSlug,
+            metadata: {
+              ...c.metadata,
+              ...(patch.metadata || {}),
+            }
+          };
+          nextClass = updated;
+          return updated;
+        })
+      );
+
+      if (useBridge && bridge && nextClass) {
+        try {
+          // @ts-expect-error - bridge is injected via preload at runtime
+          const res = await bridge.saveClass(classItemToBridgePayload(nextClass));
+          if (res?.success && res.class) {
+            const mapped = mapBridgeClassRecord(res.class);
+            setAllClasses((prev) => prev.map((cls) => (cls.id === mapped.id ? mapped : cls)));
+          }
+        } catch (error) {
+          console.error("[ClassesProvider] Failed to update class:", error);
+        }
       }
     },
     [bridge, useBridge]
@@ -302,6 +349,7 @@ const addClass = React.useCallback(
     togglePin,
     setClasses: setAllClasses,
     setPinnedIds,
+    updateClass,
   };
 
   return <ClassesContext.Provider value={value}>{children}</ClassesContext.Provider>;
@@ -319,6 +367,7 @@ function slugify(s: string) {
 
 function classItemToBridgePayload(item: ClassItem) {
   const metadata: Record<string, unknown> = {
+    ...(item.metadata as unknown as Record<string, unknown>),
     slug: item.slug,
     archived: item.archived ?? false,
   };
@@ -355,5 +404,6 @@ function mapBridgeClassRecord(raw: Record<string, unknown>): ClassItem {
     slug,
     transcriptions,
     archived,
+    metadata: metadata as unknown as ClassMetadata,
   };
 }

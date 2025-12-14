@@ -138,6 +138,22 @@ class ContextRepository {
       )
       .all(classId);
   }
+
+  /**
+   * Get all context segments for a specific source
+   * @param {string} sourceId - Source identifier
+   * @returns {Array} List of segments ordered by index
+   */
+  getSegmentsBySource(sourceId) {
+    return this.db
+      .prepare(
+        `SELECT id, sourceId, classId, orderIndex, text, metadata
+         FROM class_context_segments
+         WHERE sourceId = ?
+         ORDER BY orderIndex ASC`
+      )
+      .all(sourceId);
+  }
 }
 
 module.exports = ContextRepository;

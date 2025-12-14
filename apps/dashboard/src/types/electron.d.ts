@@ -42,12 +42,41 @@ interface TranscriptionControlBridge {
   ) => Promise<{ success: boolean; error?: string } | void> | void;
 }
 
+interface ContextSource {
+  id: string;
+  classId: string;
+  fileName: string;
+  fileHash: string;
+  uploadedAt: number;
+  metadata?: {
+    size?: number;
+    chunkCount?: number;
+    mimeType?: string;
+    [key: string]: unknown;
+  };
+}
+
+interface ClassContextBridge {
+  list: (classId: string) => Promise<{ success: boolean; sources?: ContextSource[]; error?: string }>;
+  ingest: (payload: {
+    classId: string;
+    fileName: string;
+    text: string;
+    metadata?: UnknownRecord;
+  }) => Promise<{ success: boolean; sourceId?: string; segments?: number; duplicate?: boolean; error?: string }>;
+  remove: (classId: string, sourceId: string) => Promise<{ success: boolean; error?: string }>;
+  primer: (classId: string, limit?: number) => Promise<{ success: boolean; segments?: UnknownRecord[]; error?: string }>;
+  getContent: (sourceId: string) => Promise<{ success: boolean; content?: string; segmentCount?: number; lineCount?: number; error?: string }>;
+  onRemoved: (callback: (payload: { classId: string; sourceId: string }) => void) => () => void;
+}
+
 declare global {
   interface Window {
     transcriptStorage?: TranscriptionStorageBridge;
     modelContext?: ModelContextBridge;
     transcription?: TranscriptionControlBridge;
+    classContext?: ClassContextBridge;
   }
 }
 
-export {};
+export { };
