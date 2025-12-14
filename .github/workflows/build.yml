@@ -28,7 +28,7 @@ jobs:
           cache: 'npm'
 
       - name: Install root dependencies
-        run: npm ci
+        run: npm install
 
       - name: Install dashboard dependencies
         run: npm install --prefix apps/dashboard
