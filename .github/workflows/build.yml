@@ -31,7 +31,7 @@ jobs:
         run: npm ci
 
       - name: Install dashboard dependencies
-        run: npm ci --prefix apps/dashboard
+        run: npm install --prefix apps/dashboard
 
       - name: Build dashboard
         run: npm run build:web
