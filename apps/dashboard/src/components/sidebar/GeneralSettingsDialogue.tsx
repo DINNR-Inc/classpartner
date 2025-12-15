@@ -19,7 +19,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { applyAccentColor, applyThemeSetting } from "@/lib/ui/theme";
+import { useSettings } from "@/lib/settings/provider";
 
 /**
  * Public helper — call this from your sidebar's "General Settings" item:
@@ -29,32 +29,6 @@ export function openGeneralSettingsDialog() {
   window.dispatchEvent(new CustomEvent("open-general-settings-dialog"));
 }
 
-/** Shape of the settings this dialog edits. Adjust as needed. */
-type GeneralSettings = {
-  theme: "system" | "light" | "dark";
-  language: "en" | "fr" | "de" | "es";
-  launchOnStartup: boolean;
-  minimizeToTray: boolean;
-  confirmOnExit: boolean;
-  alwaysOnTop: boolean;
-  transparency: number; // 0..100
-  analyticsOptIn: boolean;
-  accentHex: string; // e.g. #3b82f6
-};
-
-const DEFAULT_SETTINGS: GeneralSettings = {
-  theme: "system",
-  language: "en",
-  launchOnStartup: true,
-  minimizeToTray: true,
-  confirmOnExit: true,
-  alwaysOnTop: false,
-  transparency: 0,
-  analyticsOptIn: false,
-  accentHex: "#3b82f6",
-};
-
-const STORAGE_KEY = "app.generalSettings.v1";
 const HEX_COLOR_REGEX = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
 
 const DEFAULT_HUE = 220;
@@ -130,102 +104,26 @@ function hueToHex(hue: number, saturation = 0.78, lightness = 0.55): string {
   return `#${toHex(r1)}${toHex(g1)}${toHex(b1)}`;
 }
 
-function loadSettings(): GeneralSettings {
-  if (typeof window === "undefined") return DEFAULT_SETTINGS;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw);
-    return { ...DEFAULT_SETTINGS, ...parsed };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
-function saveSettings(s: GeneralSettings) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-}
-
 /**
  * GeneralSettingsDialog
  * - Renders a modal settings window using shadcn/ui Dialog
  * - Opens when you call openGeneralSettingsDialog()
- * - Persists to localStorage by default; stubbed hooks where you can call Electron APIs
+ * - Uses global SettingsProvider (single source of truth)
  */
 export default function GeneralSettingsDialog() {
-  const initialSettings = React.useMemo<GeneralSettings>(() => loadSettings(), []);
+  const { settings: globalSettings, updateSettings, isLoading } = useSettings();
   const [open, setOpen] = React.useState(false);
-  const [settings, setSettings] = React.useState<GeneralSettings>(initialSettings);
-  const [baseline, setBaseline] = React.useState<GeneralSettings>(initialSettings);
+  const [localSettings, setLocalSettings] = React.useState(globalSettings);
   const [dirty, setDirty] = React.useState(false);
-  const [loading, setLoading] = React.useState(true);
 
-  const electronApi = React.useMemo(
-    () =>
-      typeof window !== "undefined"
-        ? (window as unknown as {
-            electronAPI?: {
-              getSettings?: () => Promise<{ generalSettings?: Partial<GeneralSettings> }>;
-              updateSettings?: (settings: unknown) => Promise<unknown>;
-            };
-          }).electronAPI
-        : undefined,
-    []
-  );
-  const accentHexValue = (settings.accentHex ?? "").trim();
+  // Sync local state when dialog opens or global settings change
+  React.useEffect(() => {
+    setLocalSettings(globalSettings);
+    setDirty(false);
+  }, [globalSettings, open]);
+
+  const accentHexValue = (localSettings.accentHex ?? "").trim();
   const isAccentHexValid = HEX_COLOR_REGEX.test(accentHexValue);
-
-  const hydrateFromSources = React.useCallback(async (): Promise<GeneralSettings> => {
-    const freshestLocal = loadSettings();
-    let merged: GeneralSettings = { ...DEFAULT_SETTINGS, ...initialSettings, ...freshestLocal };
-    if (electronApi?.getSettings) {
-      try {
-        const snapshot = await electronApi.getSettings();
-        const general = snapshot?.generalSettings;
-        if (general && typeof general === "object") {
-          merged = { ...merged, ...general };
-        }
-      } catch (error) {
-        console.warn("Failed to load general settings from desktop bridge", error);
-      }
-    }
-    return merged;
-  }, [electronApi, initialSettings]);
-
-  React.useEffect(() => {
-    let mounted = true;
-    const load = async () => {
-      setLoading(true);
-      try {
-        const merged = await hydrateFromSources();
-        if (!mounted) return;
-        setSettings(merged);
-        setBaseline({ ...merged });
-        setDirty(false);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    };
-    void load();
-    return () => {
-      mounted = false;
-    };
-  }, [hydrateFromSources]);
-
-  React.useEffect(() => {
-    if (!isAccentHexValid) return;
-    applyAccentColor(accentHexValue);
-  }, [accentHexValue, isAccentHexValid]);
-
-  React.useEffect(() => {
-    applyThemeSetting(settings.theme);
-    if (settings.theme !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () => applyThemeSetting("system");
-    media.addEventListener("change", handleChange);
-    return () => media.removeEventListener("change", handleChange);
-  }, [settings.theme]);
 
   // Open on custom event
   React.useEffect(() => {
@@ -235,13 +133,13 @@ export default function GeneralSettingsDialog() {
   }, []);
 
   // Helpers
-  const update = React.useCallback(<K extends keyof GeneralSettings>(key: K, value: GeneralSettings[K]) => {
-    setSettings((prev) => {
+  const update = React.useCallback(<K extends keyof typeof globalSettings>(key: K, value: (typeof globalSettings)[K]) => {
+    setLocalSettings((prev) => {
       const next = { ...prev, [key]: value };
-      setDirty(JSON.stringify(next) !== JSON.stringify(baseline));
+      setDirty(JSON.stringify(next) !== JSON.stringify(globalSettings));
       return next;
     });
-  }, [baseline]);
+  }, [globalSettings]);
 
   const accentHue = React.useMemo(() => hexToHue(accentHexValue) ?? DEFAULT_HUE, [accentHexValue]);
   const accentPreview = React.useMemo(
@@ -263,46 +161,44 @@ export default function GeneralSettingsDialog() {
       return;
     }
 
-    const next = { ...settings, accentHex: accentHexValue };
-
-    if (electronApi?.updateSettings) {
-      try {
-        await electronApi.updateSettings({ generalSettings: next });
-      } catch (error) {
-        console.error("Failed to sync general settings with desktop bridge", error);
-        // Continue with local persistence so preferences are not lost
-      }
-    }
+    const next = { ...localSettings, accentHex: accentHexValue };
 
     try {
-      saveSettings(next);
+      await updateSettings(next);
+      setDirty(false);
+      setOpen(false);
     } catch (error) {
-      console.error("Failed to persist general settings locally", error);
-      return;
+      console.error("Failed to save settings", error);
     }
-
-    setSettings(next);
-    setBaseline(next);
-    setDirty(false);
-    setOpen(false);
   };
 
   const handleCancel = () => {
-    setSettings({ ...baseline });
+    setLocalSettings(globalSettings);
     setDirty(false);
     setOpen(false);
   };
 
   const handleReset = () => {
-    setSettings({ ...DEFAULT_SETTINGS });
-    setDirty(JSON.stringify(DEFAULT_SETTINGS) !== JSON.stringify(baseline));
+    const defaults = {
+      theme: "system" as const,
+      language: "en" as const,
+      launchOnStartup: true,
+      minimizeToTray: true,
+      confirmOnExit: true,
+      alwaysOnTop: false,
+      transparency: 0,
+      analyticsOptIn: false,
+      accentHex: "#3b82f6",
+    };
+    setLocalSettings(defaults);
+    setDirty(JSON.stringify(defaults) !== JSON.stringify(globalSettings));
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
         className="w-[92vw] max-w-3xl max-h-[85vh] p-0 overflow-hidden rounded-2xl"
-        aria-busy={loading}
+        aria-busy={isLoading}
       >
         <DialogHeader className="px-6 pt-6">
           <DialogTitle>General Settings</DialogTitle>
@@ -310,7 +206,7 @@ export default function GeneralSettingsDialog() {
         </DialogHeader>
 
         <div className="settings-scroll-area max-h-[70vh] overflow-y-auto px-6 pb-6">
-          {loading ? (
+          {isLoading ? (
             <>
               <Separator className="my-4" />
               <SettingsSkeleton />
@@ -327,7 +223,7 @@ export default function GeneralSettingsDialog() {
                 <div className="space-y-2">
                   <Label htmlFor="theme">Theme</Label>
                   <Select
-                    value={settings.theme}
+                    value={localSettings.theme}
                     onValueChange={(v: "system" | "light" | "dark") => update("theme", v)}
                   >
                     <SelectTrigger id="theme" className="w-full">
@@ -374,7 +270,7 @@ export default function GeneralSettingsDialog() {
                       <div className="space-y-1">
                         <Input
                           id="accent"
-                          value={settings.accentHex}
+                          value={localSettings.accentHex}
                           onChange={(e) => update("accentHex", e.target.value)}
                           placeholder="#3b82f6"
                           pattern="^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
@@ -399,10 +295,10 @@ export default function GeneralSettingsDialog() {
                         0% is opaque, 100% is fully transparent.
                       </p>
                     </div>
-                    <div className="text-sm tabular-nums">{settings.transparency}%</div>
+                    <div className="text-sm tabular-nums">{localSettings.transparency}%</div>
                   </div>
                   <Slider
-                    value={[settings.transparency]}
+                    value={[localSettings.transparency]}
                     min={0}
                     max={100}
                     step={1}
@@ -422,25 +318,25 @@ export default function GeneralSettingsDialog() {
                 <ToggleRow
                   label="Launch on startup"
                   description="Start the app when you sign in."
-                  checked={settings.launchOnStartup}
+                  checked={localSettings.launchOnStartup}
                   onCheckedChange={(v) => update("launchOnStartup", v)}
                 />
                 <ToggleRow
                   label="Minimise to tray"
                   description="Keep the app running in the background when closed."
-                  checked={settings.minimizeToTray}
+                  checked={localSettings.minimizeToTray}
                   onCheckedChange={(v) => update("minimizeToTray", v)}
                 />
                 <ToggleRow
                   label="Confirm on exit"
                   description="Ask before quitting the application."
-                  checked={settings.confirmOnExit}
+                  checked={localSettings.confirmOnExit}
                   onCheckedChange={(v) => update("confirmOnExit", v)}
                 />
                 <ToggleRow
                   label="Always on top"
                   description="Keep the window above others."
-                  checked={settings.alwaysOnTop}
+                  checked={localSettings.alwaysOnTop}
                   onCheckedChange={(v) => update("alwaysOnTop", v)}
                 />
               </div>
@@ -454,7 +350,7 @@ export default function GeneralSettingsDialog() {
                 <div className="space-y-2">
                   <Label htmlFor="language">Language</Label>
                   <Select
-                    value={settings.language}
+                    value={localSettings.language}
                     onValueChange={(v: "en" | "fr" | "de" | "es") => update("language", v)}
                   >
                     <SelectTrigger id="language" className="w-full">
@@ -476,7 +372,7 @@ export default function GeneralSettingsDialog() {
                 <div className="space-y-2">
                   <Label>Usage analytics</Label>
                   <ToggleInline
-                    checked={settings.analyticsOptIn}
+                    checked={localSettings.analyticsOptIn}
                     onCheckedChange={(v) => update("analyticsOptIn", v)}
                     labelOn="Enabled"
                     labelOff="Disabled"
@@ -488,15 +384,15 @@ export default function GeneralSettingsDialog() {
               </div>
 
               <div className={cn("mt-6 flex items-center justify-between gap-3")}>
-                <Button variant="ghost" onClick={handleReset} disabled={loading}>
+                <Button variant="ghost" onClick={handleReset} disabled={isLoading}>
                   Reset to defaults
                 </Button>
                 <div className="flex items-center gap-3">
                   <Button variant="outline" onClick={handleCancel}>
                     Cancel
                   </Button>
-                  <Button onClick={handleSave} disabled={!dirty || loading || !isAccentHexValid}>
-                    {loading ? "Loading..." : "Save changes"}
+                  <Button onClick={handleSave} disabled={!dirty || isLoading || !isAccentHexValid}>
+                    {isLoading ? "Loading..." : "Save changes"}
                   </Button>
                 </div>
               </div>

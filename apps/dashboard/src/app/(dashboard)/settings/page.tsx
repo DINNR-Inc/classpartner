@@ -14,27 +14,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { applyAccentColor, applyThemeSetting } from "@/lib/ui/theme";
+import { useSettings } from "@/lib/settings/provider";
 
-type GeneralSettings = {
-  theme: "system" | "light" | "dark";
-  language: "en" | "fr" | "de" | "es";
-  timeFormat: "12h" | "24h";
-  transparency: number;
-  analyticsOptIn: boolean;
-  accentHex: string;
-};
-
-const DEFAULT_SETTINGS: GeneralSettings = {
-  theme: "system",
-  language: "en",
-  timeFormat: "12h",
-  transparency: 0,
-  analyticsOptIn: false,
-  accentHex: "#3b82f6",
-};
-
-const STORAGE_KEY = "app.generalSettings.v1";
 const HEX_COLOR_REGEX = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
 const DEFAULT_HUE = 220;
 
@@ -109,106 +90,23 @@ function hueToHex(hue: number, saturation = 0.78, lightness = 0.55): string {
   return `#${toHex(r1)}${toHex(g1)}${toHex(b1)}`;
 }
 
-function loadSettings(): GeneralSettings {
-  if (typeof window === "undefined") return DEFAULT_SETTINGS;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw);
-    return { ...DEFAULT_SETTINGS, ...parsed };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
-function saveSettings(s: GeneralSettings) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-}
-
 export default function SettingsPage() {
-  const [settings, setSettings] = React.useState<GeneralSettings>(DEFAULT_SETTINGS);
-  const [isInitialLoad, setIsInitialLoad] = React.useState(true);
+  const { settings, updateSettings, isLoading } = useSettings();
   const [isMounted, setIsMounted] = React.useState(false);
 
-  const electronApi = React.useMemo(
-    () =>
-      typeof window !== "undefined"
-        ? (window as unknown as {
-            electronAPI?: {
-              getSettings?: () => Promise<{ generalSettings?: Partial<GeneralSettings> }>;
-              updateSettings?: (settings: unknown) => Promise<unknown>;
-            };
-          }).electronAPI
-        : undefined,
-    []
-  );
-
-  // Load settings on mount
+  // Prevent hydration mismatch
   React.useEffect(() => {
-    const load = async () => {
-      // Load from localStorage first
-      const localSettings = loadSettings();
-      setSettings(localSettings);
-      setIsMounted(true);
+    setIsMounted(true);
+  }, []);
 
-      // Then try to load from Electron if available
-      if (electronApi?.getSettings) {
-        try {
-          const snapshot = await electronApi.getSettings();
-          const general = snapshot?.generalSettings;
-          if (general && typeof general === "object") {
-            setSettings(prev => ({ ...prev, ...general }));
-          }
-        } catch (error) {
-          console.warn("Failed to load general settings from desktop bridge", error);
-        }
-      }
-      setIsInitialLoad(false);
-    };
-    void load();
-  }, [electronApi]);
-
-  // Auto-save on settings change
-  React.useEffect(() => {
-    if (isInitialLoad) return;
-
-    const save = async () => {
-      if (electronApi?.updateSettings) {
-        try {
-          await electronApi.updateSettings({ generalSettings: settings });
-        } catch (error) {
-          console.error("Failed to sync general settings with desktop bridge", error);
-        }
-      }
-      saveSettings(settings);
-    };
-    void save();
-  }, [settings, electronApi, isInitialLoad]);
-
-  // Apply theme
-  React.useEffect(() => {
-    applyThemeSetting(settings.theme);
-    if (settings.theme !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = () => applyThemeSetting("system");
-    media.addEventListener("change", handleChange);
-    return () => media.removeEventListener("change", handleChange);
-  }, [settings.theme]);
-
-  // Apply accent color
-  const isAccentHexValid = HEX_COLOR_REGEX.test(settings.accentHex.trim());
-  React.useEffect(() => {
-    if (!isAccentHexValid) return;
-    applyAccentColor(settings.accentHex);
-  }, [settings.accentHex, isAccentHexValid]);
-
-  const update = <K extends keyof GeneralSettings>(key: K, value: GeneralSettings[K]) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
+  const update = <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
+    void updateSettings({ [key]: value });
   };
 
+  const isAccentHexValid = HEX_COLOR_REGEX.test(settings.accentHex?.trim() ?? "");
+
   const accentHue = React.useMemo(
-    () => hexToHue(settings.accentHex.trim()) ?? DEFAULT_HUE,
+    () => hexToHue(settings.accentHex?.trim() ?? "#3b82f6") ?? DEFAULT_HUE,
     [settings.accentHex]
   );
 

@@ -21,7 +21,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useThemeSwitcher } from "@/lib/ui/useThemeSwitcher";
+import { useSettings } from "@/lib/settings/provider";
 import { useTranscriptionLauncher, type LaunchOutcome } from "@/lib/transcription/use-launcher";
 import { useDashboardData } from "@/lib/dashboard/provider";
 import { useClasses } from "@/lib/classes/provider";
@@ -30,7 +30,7 @@ export default function DashboardHeader({
 }: {
   onNewTranscription?: (context: LaunchOutcome) => void | Promise<void>;
 }) {
-  const { setTheme } = useThemeSwitcher();
+  const { updateSettings } = useSettings();
   const { dialog } = useTranscriptionLauncher({ onLaunch: onNewTranscription });
   const router = useRouter();
   const { state } = useSidebar();
@@ -253,9 +253,9 @@ export default function DashboardHeader({
             <DropdownMenuContent align="end" className="w-40">
               <DropdownMenuLabel>Appearance</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => setTheme("light")}>Light</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setTheme("dark")}>Dark</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setTheme("system")}>System</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => updateSettings({ theme: "light" })}>Light</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => updateSettings({ theme: "dark" })}>Dark</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => updateSettings({ theme: "system" })}>System</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
