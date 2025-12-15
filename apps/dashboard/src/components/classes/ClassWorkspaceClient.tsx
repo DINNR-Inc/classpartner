@@ -28,7 +28,13 @@ import type {
 } from "@/lib/types/class-dashboard";
 import { startOfWeek, format, formatDistanceToNow } from "date-fns";
 
-// Utility function to get icon for a class based on its code or name
+/**
+ * Choose an appropriate icon component for a class based on its code or name.
+ *
+ * @param classCode - The class code or short identifier (e.g., "BIO101") used to infer subject.
+ * @param className - The full class name used to infer subject when code is not indicative.
+ * @returns The icon component corresponding to the inferred subject (e.g., Beaker, Calculator); returns `GraduationCap` if no specific match is found.
+ */
 function getClassIcon(classCode: string, className: string) {
   const code = classCode.toLowerCase();
   const name = className.toLowerCase();
@@ -58,7 +64,12 @@ function getClassIcon(classCode: string, className: string) {
   return GraduationCap; // Default icon
 }
 
-// Utility function to get a color based on class ID
+/**
+ * Selects a deterministic accent color for a class based on its identifier.
+ *
+ * @param classId - A stable identifier for the class used to choose the color
+ * @returns An object containing `color` (hex string) and `rgb` (comma-separated RGB components)
+ */
 function getAccentColor(classId: string): { color: string; rgb: string } {
   const colors = [
     { color: '#3b82f6', rgb: '59, 130, 246' },   // blue
@@ -79,6 +90,13 @@ function getAccentColor(classId: string): { color: string; rgb: string } {
   return colors[Math.abs(hash) % colors.length] ?? colors[0];
 }
 
+/**
+ * Render the class workspace UI and switch between the landing view, archived-class notice, or a class dashboard based on query params and loaded data.
+ *
+ * The component derives class-level counts and activity from transcriptions, resolves active or archived class records by id/slug, and wires handlers for restore, pin, archive, and delete actions into the rendered views.
+ *
+ * @returns The React element representing the class workspace (landing, archived notice, or detailed class dashboard) for the current route and data state.
+ */
 export default function ClassWorkspaceClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -275,6 +293,23 @@ type ClassWorkspaceLandingProps = {
   restoreError: string | null;
 };
 
+/**
+ * Render the classes workspace landing view that lists pinned, active, and archived classes and exposes actions for pinning, archiving, restoring, and deleting.
+ *
+ * @param activeClasses - Array of active class records shown in the workspace.
+ * @param archivedClasses - Array of archived class records shown in the collapsed archived section.
+ * @param transcriptionCounts - Map of classId to number of transcription sessions for that class.
+ * @param lastActivityDates - Map of classId to the ISO timestamp of the last transcription activity for that class.
+ * @param pinnedIds - Array of class IDs that are pinned and shown in the "Pinned classes" section.
+ * @param onRestore - Restore an archived class by id; may be called without selecting the restored class.
+ * @param onTogglePin - Toggle the pinned state for a class id.
+ * @param onArchive - Archive or unarchive a class; resolves with success status and optional error.
+ * @param onDelete - Permanently delete a class by id; resolves with success status and optional error.
+ * @param restoreBusyId - Class id currently undergoing a restore operation, or `null` when idle.
+ * @param restoreError - Optional error message produced by the most recent restore attempt.
+ *
+ * @returns A React element representing the landing UI for the classes workspace.
+ */
 function ClassWorkspaceLanding({
   activeClasses,
   archivedClasses,
