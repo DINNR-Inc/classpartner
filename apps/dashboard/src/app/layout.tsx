@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { SettingsProvider } from "@/lib/settings/provider";
 import { ClassesProvider } from "@/lib/classes/provider";
 import { DashboardDataProvider } from "@/lib/dashboard/provider";
 import { TranscriptionStreamProvider } from "@/lib/transcription/stream-provider";
@@ -18,13 +19,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <ClassesProvider seed={SEED_CLASSES}>
-          <DashboardDataProvider>
-            <TranscriptionStreamProvider>
-              {children}
-            </TranscriptionStreamProvider>
-          </DashboardDataProvider>
-        </ClassesProvider>
+        <SettingsProvider>
+          <ClassesProvider seed={SEED_CLASSES}>
+            <DashboardDataProvider>
+              <TranscriptionStreamProvider>
+                {children}
+              </TranscriptionStreamProvider>
+            </DashboardDataProvider>
+          </ClassesProvider>
+        </SettingsProvider>
       </body>
     </html>
   );

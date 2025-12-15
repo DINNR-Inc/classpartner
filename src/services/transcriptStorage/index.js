@@ -124,6 +124,10 @@ class TranscriptStorage {
     return this.classRepo.archiveClass(classId, archived);
   }
 
+  updateClassSettings(classId, settings) {
+    return this.classRepo.updateClassSettings(classId, settings);
+  }
+
   // ===== Transcription Records (delegate to TranscriptionRepository) =====
 
   upsertTranscriptionRecord(record) {

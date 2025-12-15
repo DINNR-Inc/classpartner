@@ -1,0 +1,188 @@
+"use client";
+
+import * as React from "react";
+import { applyThemeSetting, applyAccentColor } from "@/lib/ui/theme";
+
+/**
+ * General settings shape
+ */
+export type GeneralSettings = {
+  theme: "system" | "light" | "dark";
+  language: "en" | "fr" | "de" | "es";
+  launchOnStartup: boolean;
+  minimizeToTray: boolean;
+  confirmOnExit: boolean;
+  alwaysOnTop: boolean;
+  transparency: number; // 0..100
+  analyticsOptIn: boolean;
+  accentHex: string;
+  timeFormat?: "12h" | "24h";
+};
+
+const DEFAULT_SETTINGS: GeneralSettings = {
+  theme: "system",
+  language: "en",
+  launchOnStartup: true,
+  minimizeToTray: true,
+  confirmOnExit: true,
+  alwaysOnTop: false,
+  transparency: 0,
+  analyticsOptIn: false,
+  accentHex: "#3b82f6",
+  timeFormat: "12h",
+};
+
+type SettingsContextValue = {
+  settings: GeneralSettings;
+  updateSettings: (partial: Partial<GeneralSettings>) => Promise<void>;
+  isLoading: boolean;
+};
+
+const SettingsContext = React.createContext<SettingsContextValue | null>(null);
+
+/**
+ * Global Settings Provider
+ * - Loads settings from electron-store on mount
+ * - Applies theme and accent immediately
+ * - Subscribes to cross-window updates
+ * - Provides settings via React Context
+ */
+export function SettingsProvider({ children }: { children: React.ReactNode }) {
+  const [settings, setSettings] = React.useState<GeneralSettings>(DEFAULT_SETTINGS);
+  const [isLoading, setIsLoading] = React.useState(true);
+
+  const electronApi = React.useMemo(
+    () =>
+      typeof window !== "undefined"
+        ? (window as unknown as {
+            electronAPI?: {
+              getSettings?: () => Promise<{ generalSettings?: Partial<GeneralSettings> }>;
+              updateSettings?: (settings: unknown) => Promise<unknown>;
+              onSettingsUpdated?: (callback: (snapshot: unknown) => void) => () => void;
+            };
+          }).electronAPI
+        : undefined,
+    []
+  );
+
+  // Load settings once on mount
+  React.useEffect(() => {
+    let mounted = true;
+
+    const load = async () => {
+      setIsLoading(true);
+      try {
+        let merged = { ...DEFAULT_SETTINGS };
+
+        if (electronApi?.getSettings) {
+          try {
+            const snapshot = await electronApi.getSettings();
+            const general = snapshot?.generalSettings;
+            if (general && typeof general === "object") {
+              merged = { ...merged, ...general };
+            }
+          } catch (error) {
+            console.warn("Failed to load settings from electron-store", error);
+          }
+        }
+
+        if (!mounted) return;
+
+        setSettings(merged);
+
+        // Apply settings immediately to DOM
+        applyThemeSetting(merged.theme);
+        if (merged.accentHex) {
+          applyAccentColor(merged.accentHex);
+        }
+      } finally {
+        if (mounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void load();
+
+    return () => {
+      mounted = false;
+    };
+  }, [electronApi]);
+
+  // Subscribe to cross-window settings updates
+  React.useEffect(() => {
+    if (!electronApi?.onSettingsUpdated) return;
+
+    const unsubscribe = electronApi.onSettingsUpdated((snapshot) => {
+      if (snapshot && typeof snapshot === "object" && "generalSettings" in snapshot) {
+        const general = (snapshot as { generalSettings?: Partial<GeneralSettings> }).generalSettings;
+        if (general && typeof general === "object") {
+          const updated = { ...DEFAULT_SETTINGS, ...general };
+          setSettings(updated);
+
+          // Apply changes immediately
+          applyThemeSetting(updated.theme);
+          if (updated.accentHex) {
+            applyAccentColor(updated.accentHex);
+          }
+        }
+      }
+    });
+
+    return () => {
+      if (unsubscribe) unsubscribe();
+    };
+  }, [electronApi]);
+
+  // Update settings function
+  const updateSettings = React.useCallback(
+    async (partial: Partial<GeneralSettings>) => {
+      const next = { ...settings, ...partial };
+
+      if (electronApi?.updateSettings) {
+        try {
+          await electronApi.updateSettings({ generalSettings: next });
+        } catch (error) {
+          console.error("Failed to persist settings to electron-store", error);
+          throw error;
+        }
+      } else {
+        console.warn("electronAPI not available - settings will not persist");
+      }
+
+      setSettings(next);
+
+      // Apply changes immediately
+      if (partial.theme !== undefined) {
+        applyThemeSetting(partial.theme);
+      }
+      if (partial.accentHex !== undefined) {
+        applyAccentColor(partial.accentHex);
+      }
+    },
+    [electronApi, settings]
+  );
+
+  const value = React.useMemo(
+    () => ({
+      settings,
+      updateSettings,
+      isLoading,
+    }),
+    [settings, updateSettings, isLoading]
+  );
+
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
+}
+
+/**
+ * Hook to access settings context
+ * @throws Error if used outside SettingsProvider
+ */
+export function useSettings() {
+  const context = React.useContext(SettingsContext);
+  if (!context) {
+    throw new Error("useSettings must be used within SettingsProvider");
+  }
+  return context;
+}

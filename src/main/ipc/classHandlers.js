@@ -61,6 +61,19 @@ function setupClassHandlers() {
       return { success: false, error: String(e?.message ?? e) };
     }
   });
+
+  // Update class settings
+  ipcMain.handle('storage:classes:update-settings', (_evt, payload) => {
+    try {
+      if (!payload?.id) return { success: false, error: 'Class id is required' };
+      ensureTranscriptStorage();
+      const { id, ...settings } = payload;
+      const updated = services.transcriptStorage.updateClassSettings(id, settings);
+      return { success: true, class: updated };
+    } catch (e) {
+      return { success: false, error: String(e?.message ?? e) };
+    }
+  });
 }
 
 module.exports = { setupClassHandlers };

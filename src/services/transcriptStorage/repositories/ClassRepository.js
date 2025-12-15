@@ -115,6 +115,65 @@ class ClassRepository {
 
     return this.getClass(classId);
   }
+
+  /**
+   * Update class settings with safe metadata merging
+   * @param {string} classId - Class identifier
+   * @param {Object} settings - Settings to update
+   * @param {string} [settings.name] - Class name
+   * @param {string} [settings.code] - Class code
+   * @param {string} [settings.defaultLanguage] - Default language
+   * @param {boolean} [settings.speakerDiarisation] - Speaker diarisation enabled
+   * @param {string} [settings.autoNamingPattern] - Auto naming pattern
+   * @returns {Object} Updated class
+   */
+  updateClassSettings(classId, settings) {
+    const existing = this.db.prepare(`SELECT * FROM classes WHERE id = ?`).get(classId);
+    if (!existing) throw new Error('Class not found');
+
+    // Parse existing metadata
+    const metadata =
+      existing.metadata && typeof existing.metadata === 'string'
+        ? JSON.parse(existing.metadata)
+        : {};
+
+    // Merge metadata fields (preserve existing flags like archived)
+    if (settings.defaultLanguage !== undefined) {
+      metadata.defaultLanguage = settings.defaultLanguage;
+    }
+    if (settings.speakerDiarisation !== undefined) {
+      metadata.speakerDiarisation = settings.speakerDiarisation ? 1 : 0;
+    }
+    if (settings.autoNamingPattern !== undefined) {
+      metadata.autoNamingPattern = settings.autoNamingPattern;
+    }
+
+    // Build update query for column fields and metadata
+    const updates = [];
+    const params = {};
+
+    if (settings.name !== undefined) {
+      updates.push('name = @name');
+      params.name = settings.name;
+    }
+    if (settings.code !== undefined) {
+      updates.push('code = @code');
+      params.code = settings.code;
+    }
+
+    // Always update metadata and updatedAt
+    updates.push('metadata = @metadata');
+    updates.push('updatedAt = @updatedAt');
+    params.metadata = JSON.stringify(metadata);
+    params.updatedAt = Date.now();
+    params.id = classId;
+
+    this.db
+      .prepare(`UPDATE classes SET ${updates.join(', ')} WHERE id = @id`)
+      .run(params);
+
+    return this.getClass(classId);
+  }
 }
 
 module.exports = ClassRepository;
