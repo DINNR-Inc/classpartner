@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { Banana, Calendar, House, BookOpen, Settings2, Utensils } from "lucide-react";
+import { Calendar, House, BookOpen, Settings2, Utensils, Sparkles } from "lucide-react";
 import { NavMain, type NavItem } from "@/components/sidebar/nav-main";
 import {
   Sidebar,
@@ -19,16 +19,16 @@ type NavItemConfig = Omit<NavItem, "isActive" | "items"> & { items?: NavItemConf
 
 const NAV_MAIN_CONFIG: NavItemConfig[] = [
   { title: "Home", url: "/", icon: House },
-  { title: "Calendar", url: "/calendar", icon: Calendar },
+
   {
     title: "Transcriptions",
     icon: BookOpen,
     items: [
       { title: "Recents", url: "/transcriptions" },
       { title: "New capture", url: "/transcriptions/new" },
-      { title: "Model context", url: "/transcriptions/context" },
     ],
   },
+  { title: "Model Context", url: "/transcriptions/context", icon: Sparkles },
   { title: "General Settings", url: "/settings", icon: Settings2 },
 ];
 

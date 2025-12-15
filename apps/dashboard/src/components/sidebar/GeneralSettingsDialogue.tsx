@@ -235,13 +235,13 @@ export default function GeneralSettingsDialog() {
   }, []);
 
   // Helpers
-  const update = <K extends keyof GeneralSettings>(key: K, value: GeneralSettings[K]) => {
+  const update = React.useCallback(<K extends keyof GeneralSettings>(key: K, value: GeneralSettings[K]) => {
     setSettings((prev) => {
       const next = { ...prev, [key]: value };
       setDirty(JSON.stringify(next) !== JSON.stringify(baseline));
       return next;
     });
-  };
+  }, [baseline]);
 
   const accentHue = React.useMemo(() => hexToHue(accentHexValue) ?? DEFAULT_HUE, [accentHexValue]);
   const accentPreview = React.useMemo(

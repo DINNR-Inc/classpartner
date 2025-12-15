@@ -268,7 +268,7 @@ type ClassWorkspaceLandingProps = {
   lastActivityDates: Record<string, string>;
   pinnedIds: string[];
   onRestore: (id: string, opts?: { select?: boolean }) => Promise<boolean>;
-  onTogglePin: (id: string) => Promise<void>;
+  onTogglePin: (id: string) => void;
   onArchive: (id: string, archive: boolean) => Promise<{ success: boolean; error?: string }>;
   onDelete: (id: string) => Promise<{ success: boolean; error?: string }>;
   restoreBusyId: string | null;

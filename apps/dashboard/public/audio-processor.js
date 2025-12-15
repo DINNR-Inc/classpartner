@@ -104,7 +104,7 @@ class PCM16Worklet extends AudioWorkletProcessor {
     }
   }
 
-  process(inputs, _outputs, _parameters) {
+  process(inputs) {
     if (this.stopped) return false;
 
     const input = inputs[0];

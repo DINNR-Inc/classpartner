@@ -1,4 +1,16 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(node --version)",
+      "Bash(nvm use:*)",
+      "Bash(brew install:*)",
+      "Bash(brew link:*)",
+      "Bash(npm ci:*)",
+      "Bash(npm install)",
+      "Bash(npm run build:web:*)",
+      "Bash(npm run make:*)"
+    ]
+  },
   "enabledMcpjsonServers": [
     "shadcn"
   ]

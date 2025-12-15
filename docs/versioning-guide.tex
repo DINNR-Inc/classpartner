@@ -1,0 +1,349 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+
+\geometry{margin=1in}
+
+\definecolor{codebg}{RGB}{245,245,245}
+\definecolor{codeframe}{RGB}{200,200,200}
+\definecolor{primary}{RGB}{59,130,246}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false
+}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=primary
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Classpartner}
+\lhead{Versioning \& Release Guide}
+\rfoot{Page \thepage}
+
+\title{
+    \vspace{-1cm}
+    \textbf{Versioning \& Release Guide} \\
+    \large Classpartner Engineering Documentation
+}
+\author{Engineering Team}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+\newpage
+
+%-----------------------------------------------------------------------
+\section{Overview}
+%-----------------------------------------------------------------------
+
+This document outlines our versioning strategy, release workflow, and GitHub project management practices. Following these guidelines ensures:
+
+\begin{itemize}
+    \item Consistent version numbering across all releases
+    \item Clear traceability between features and releases
+    \item Efficient CI/CD that doesn't slow down development
+    \item Professional release management aligned with industry standards
+\end{itemize}
+
+%-----------------------------------------------------------------------
+\section{Semantic Versioning (SemVer)}
+%-----------------------------------------------------------------------
+
+We follow \textbf{Semantic Versioning 2.0.0} (\url{https://semver.org/}).
+
+\subsection{Version Format}
+
+\begin{center}
+\Large\texttt{MAJOR.MINOR.PATCH}
+\end{center}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Component} & \textbf{When to Increment} & \textbf{Example} \\
+\midrule
+\texttt{MAJOR} & Breaking changes, major redesigns & \texttt{1.0.0} → \texttt{2.0.0} \\
+\texttt{MINOR} & New features (backward-compatible) & \texttt{1.0.0} → \texttt{1.1.0} \\
+\texttt{PATCH} & Bug fixes, small tweaks & \texttt{1.0.0} → \texttt{1.0.1} \\
+\bottomrule
+\end{tabular}
+\caption{SemVer increment rules}
+\end{table}
+
+\subsection{Pre-release Identifiers}
+
+For alpha and beta phases, append identifiers:
+
+\begin{lstlisting}
+0.1.0-alpha.1    # First alpha build
+0.1.0-alpha.2    # Second alpha build
+0.1.0-beta.1     # First beta build
+0.1.0-beta.2     # Second beta build
+\end{lstlisting}
+
+\textbf{Simplified alternative:} If managing suffixes feels cumbersome, use minor version increments instead:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Phase} & \textbf{Version Range} \\
+\midrule
+Alpha (internal testing) & \texttt{0.1.x} \\
+Beta (external testers) & \texttt{0.2.x} or \texttt{0.9.x} \\
+Public Launch & \texttt{1.0.0} \\
+\bottomrule
+\end{tabular}
+\caption{Simplified version phases}
+\end{table}
+
+%-----------------------------------------------------------------------
+\section{Our Release Roadmap}
+%-----------------------------------------------------------------------
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Phase} & \textbf{Audience} & \textbf{Version} & \textbf{Goals} \\
+\midrule
+Alpha & Internal team (dog-fooding) & \texttt{0.1.x} & Core functionality, find major bugs \\
+Beta & 10--15 waitlist testers & \texttt{0.2.x} & UX feedback, stability testing \\
+Launch & Public & \texttt{1.0.0} & First stable release \\
+Post-Launch & All users & \texttt{1.x.x} & New features, maintenance \\
+\bottomrule
+\end{tabular}
+\caption{Classpartner release phases}
+\end{table}
+
+%-----------------------------------------------------------------------
+\section{GitHub Milestones}
+%-----------------------------------------------------------------------
+
+\subsection{Purpose}
+
+GitHub Milestones group Issues and Pull Requests by release version. This allows us to:
+
+\begin{itemize}
+    \item Track progress toward each release
+    \item Generate release notes automatically
+    \item Prioritize work for upcoming versions
+\end{itemize}
+
+\subsection{Creating Milestones}
+
+\begin{enumerate}
+    \item Navigate to \texttt{GitHub → Issues → Milestones}
+    \item Click \textbf{New milestone}
+    \item Set the title to the version (e.g., \texttt{v0.1.0})
+    \item Add a description of the release goals
+    \item (Optional) Set a due date
+\end{enumerate}
+
+\subsection{Milestone Naming Convention}
+
+\begin{lstlisting}
+v0.1.0 - Alpha Release
+v0.2.0 - Beta Release
+v1.0.0 - Public Launch
+v1.1.0 - Feature Update
+\end{lstlisting}
+
+\subsection{Assigning Issues to Milestones}
+
+When creating or editing an Issue/PR:
+\begin{enumerate}
+    \item Open the Issue or Pull Request
+    \item In the right sidebar, click \textbf{Milestone}
+    \item Select the appropriate version milestone
+\end{enumerate}
+
+\textbf{Rule:} Every Issue and PR should be assigned to a milestone before merging.
+
+%-----------------------------------------------------------------------
+\section{CI/CD Workflow}
+%-----------------------------------------------------------------------
+
+Our GitHub Actions workflow is optimized for speed during development and reliability during releases.
+
+\subsection{Workflow Triggers}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Trigger} & \textbf{What Runs} & \textbf{Duration} \\
+\midrule
+Pull Request to \texttt{main} & Lint (dashboard + overlay) & $\sim$30 seconds \\
+Push tag \texttt{v*} & Full build on Win/Mac/Linux + Release & $\sim$10 minutes \\
+Manual (\texttt{workflow\_dispatch}) & Full build & $\sim$10 minutes \\
+\bottomrule
+\end{tabular}
+\caption{CI/CD triggers and actions}
+\end{table}
+
+\subsection{Why This Design?}
+
+\begin{itemize}
+    \item \textbf{Fast PR feedback:} Developers get quick lint results without waiting 10 minutes.
+    \item \textbf{Efficient CI minutes:} Full builds only run when actually releasing.
+    \item \textbf{Reliable releases:} Tagged releases always go through the complete pipeline.
+\end{itemize}
+
+%-----------------------------------------------------------------------
+\section{Release Process}
+%-----------------------------------------------------------------------
+
+\subsection{Step-by-Step Release Workflow}
+
+\begin{enumerate}
+    \item \textbf{Ensure all Issues in the milestone are closed.}
+    
+    Check the milestone page to verify all work is complete.
+    
+    \item \textbf{Update the version in \texttt{package.json} files.}
+    
+    \begin{lstlisting}[language=bash]
+# Update version in root package.json
+# (apps/dashboard and apps/overlay if needed)
+    \end{lstlisting}
+    
+    \item \textbf{Commit the version bump.}
+    
+    \begin{lstlisting}[language=bash]
+git add .
+git commit -m "chore: bump version to 0.2.0"
+git push origin main
+    \end{lstlisting}
+    
+    \item \textbf{Create and push a Git tag.}
+    
+    \begin{lstlisting}[language=bash]
+git tag v0.2.0
+git push origin v0.2.0
+    \end{lstlisting}
+    
+    This triggers the full CI/CD build.
+    
+    \item \textbf{Monitor the GitHub Actions workflow.}
+    
+    Go to \texttt{GitHub → Actions} and watch the build progress.
+    
+    \item \textbf{Verify the GitHub Release.}
+    
+    Once complete, go to \texttt{GitHub → Releases} to see the auto-generated release with downloadable binaries for Windows, macOS, and Linux.
+    
+    \item \textbf{Close the milestone.}
+    
+    Navigate to \texttt{Milestones} and close the completed milestone.
+\end{enumerate}
+
+\subsection{Hotfix Releases}
+
+For urgent bug fixes on a released version:
+
+\begin{lstlisting}[language=bash]
+# Example: fixing a bug in v0.2.0
+git checkout v0.2.0
+git checkout -b hotfix/critical-bug
+# ... make fixes ...
+git commit -m "fix: critical bug in auth flow"
+git checkout main
+git merge hotfix/critical-bug
+git tag v0.2.1
+git push origin main v0.2.1
+\end{lstlisting}
+
+%-----------------------------------------------------------------------
+\section{Branch Strategy}
+%-----------------------------------------------------------------------
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Branch} & \textbf{Purpose} & \textbf{Merges Into} \\
+\midrule
+\texttt{main} & Stable, production-ready code & --- \\
+\texttt{feature/*} & New features & \texttt{main} (via PR) \\
+\texttt{fix/*} & Bug fixes & \texttt{main} (via PR) \\
+\texttt{hotfix/*} & Urgent production fixes & \texttt{main} (direct) \\
+\bottomrule
+\end{tabular}
+\caption{Branch naming conventions}
+\end{table}
+
+\subsection{Pull Request Rules}
+
+\begin{itemize}
+    \item All PRs must pass lint checks before merging.
+    \item Assign a milestone to every PR.
+    \item Use descriptive PR titles (they become commit messages on squash-merge).
+    \item Request review from at least one team member for significant changes.
+\end{itemize}
+
+%-----------------------------------------------------------------------
+\section{Quick Reference Commands}
+%-----------------------------------------------------------------------
+
+\begin{lstlisting}[language=bash]
+# View all tags
+git tag -l
+
+# Create a new release tag
+git tag v0.2.0
+git push origin v0.2.0
+
+# Delete a tag (local and remote)
+git tag -d v0.2.0
+git push origin --delete v0.2.0
+
+# List commits since last tag
+git log $(git describe --tags --abbrev=0)..HEAD --oneline
+
+# View current version from package.json
+cat package.json | grep '"version"'
+\end{lstlisting}
+
+%-----------------------------------------------------------------------
+\section{Summary}
+%-----------------------------------------------------------------------
+
+\begin{enumerate}
+    \item \textbf{Version format:} \texttt{MAJOR.MINOR.PATCH} (currently \texttt{0.1.x} for alpha).
+    \item \textbf{Milestones:} Create one per release, assign all Issues/PRs.
+    \item \textbf{PRs:} Trigger fast lint checks only ($\sim$30s).
+    \item \textbf{Releases:} Push a \texttt{v*} tag to trigger full build + GitHub Release.
+    \item \textbf{Launch at \texttt{1.0.0}:} Reserve this for public release.
+\end{enumerate}
+
+\vspace{1cm}
+\hrule
+\vspace{0.5cm}
+\textit{Document maintained by the Classpartner Engineering Team. Last updated: \today}
+
+\end{document}

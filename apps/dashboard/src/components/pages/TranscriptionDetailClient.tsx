@@ -3,15 +3,15 @@
 import * as React from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
-import { ArrowLeft, BookmarkCheck, Flag, MapPin, PenLine, MessageSquare, Clock } from "lucide-react";
+import { ArrowLeft, BookmarkCheck, Flag, MapPin, PenLine, MessageSquare, Clock, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { Separator } from "@/components/ui/separator";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useDashboardData } from "@/lib/dashboard/provider";
 import type { TranscriptionRecord } from "@/lib/dashboard/provider";
 import { useClasses } from "@/lib/classes/provider";
+import { MarkdownContent, MarkdownParagraph, MarkdownText } from "@/lib/utils/parse-markdown";
 
 interface QAInteraction {
   id: string;
@@ -31,6 +31,62 @@ const STATUS_OPTIONS = [
   { value: "draft", label: "Save as draft" },
 ];
 
+// Reusable collapsible section component
+function CollapsibleSection({
+  title,
+  icon,
+  count,
+  children,
+  defaultOpen = false,
+  actions,
+}: {
+  title: string;
+  icon?: React.ReactNode;
+  count?: number;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+  actions?: React.ReactNode;
+}) {
+  const [isOpen, setIsOpen] = React.useState(defaultOpen);
+
+  return (
+    <Collapsible
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      className="w-full border-b border-border/40 last:border-0"
+    >
+      <div className="flex w-full items-center justify-between py-4">
+        <CollapsibleTrigger asChild>
+          <button className="flex w-full items-center gap-3 text-left hover:text-foreground/80 transition-colors group">
+            <ChevronDown
+              className={`h-4 w-4 flex-shrink-0 text-muted-foreground/70 transition-transform duration-200 group-hover:text-foreground ${isOpen ? "rotate-0" : "-rotate-90"
+                }`}
+            />
+            <div className="flex items-center gap-2.5">
+              {icon && <span className="text-muted-foreground group-hover:text-foreground transition-colors">{icon}</span>}
+              <h2
+                className="text-lg font-normal text-foreground"
+                style={{ fontFamily: '"Work Sans", sans-serif' }}
+              >
+                {title}
+              </h2>
+              {count !== undefined && (
+                <Badge variant="secondary" className="px-1.5 py-0 h-5 text-[10px] font-medium text-muted-foreground group-hover:text-foreground transition-colors">
+                  {count}
+                </Badge>
+              )}
+            </div>
+          </button>
+        </CollapsibleTrigger>
+        {actions && <div className="ml-4 flex-shrink-0 flex items-center gap-2">{actions}</div>}
+      </div>
+      <CollapsibleContent className="pb-6 pt-2 data-[state=closed]:animate-collapse-up data-[state=open]:animate-collapse-down">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
 export default function TranscriptionDetailClient({ id }: { id: string }) {
   const { transcriptions, updateTranscription } = useDashboardData();
   const { classes } = useClasses();
@@ -39,6 +95,7 @@ export default function TranscriptionDetailClient({ id }: { id: string }) {
   const [record, setRecord] = React.useState<TranscriptionRecord | undefined>(cachedRecord);
   const [summary, setSummary] = React.useState(record?.summary ?? "");
   const [saving, setSaving] = React.useState(false);
+  const [isEditingSummary, setIsEditingSummary] = React.useState(false);
   const [qaInteractions, setQaInteractions] = React.useState<QAInteraction[]>([]);
   const [loadingQA, setLoadingQA] = React.useState(true);
   const [loadingRecord, setLoadingRecord] = React.useState(true);
@@ -206,309 +263,368 @@ export default function TranscriptionDetailClient({ id }: { id: string }) {
   };
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
+    <div className="flex flex-1 flex-col gap-6 p-6 pt-4 w-full max-w-6xl mx-auto">
+      {/* Header Navigation */}
       <div className="flex flex-wrap items-center gap-3">
-        <Button asChild variant="ghost" size="sm" className="-ml-2">
+        <Button asChild variant="ghost" size="sm" className="-ml-2 text-muted-foreground hover:text-foreground">
           <Link href="/transcriptions">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to all
+            All sessions
           </Link>
         </Button>
-        <Badge variant="outline" className="text-xs capitalize">
-          {record.status.replace("-", " ")}
-        </Badge>
-        {record.flagged ? (
-          <Badge variant="destructive" className="text-xs">
-            Needs attention
+        <div className="flex items-center gap-2 ml-auto">
+          <Badge variant="outline" className="text-xs capitalize font-medium">
+            {record.status.replace("-", " ")}
           </Badge>
-        ) : null}
+          {record.flagged && (
+            <Badge variant="destructive" className="text-xs font-medium">
+              Needs attention
+            </Badge>
+          )}
+        </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
-          <Card className="border-border">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-2xl font-semibold">{record.title}</CardTitle>
-            <CardDescription>
-              Captured on {format(createdAt, "EEEE, dd MMM yyyy • h:mma")} {classInfo ? (
+      {/* Main Title Section */}
+      <header className="space-y-2">
+        <h1
+          className="text-3xl font-light tracking-tight text-foreground"
+          style={{ fontFamily: '"Work Sans", sans-serif' }}
+        >
+          {record.title}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Captured on {format(createdAt, "EEEE, dd MMM yyyy")} at {format(createdAt, "h:mm a")}
+          {classInfo && (
+            <>
+              {" "}·{" "}
+              <Link
+                href={`/classes/workspace?classId=${classInfo.id}`}
+                className="text-primary hover:underline underline-offset-4 font-medium"
+              >
+                {classInfo.code}
+              </Link>
+            </>
+          )}
+        </p>
+      </header>
+
+      <div className="lg:grid lg:grid-cols-[1fr_280px] lg:gap-8 flex flex-col gap-8">
+        {/* Main Content - uses w-full to always take available space */}
+        <div className="w-full">
+          {/* Summary Section */}
+          <CollapsibleSection
+            title="Summary"
+            actions={
+              isEditingSummary ? (
                 <>
-                  — linked to {" "}
-                  <Link
-                    href={`/classes/workspace?classId=${classInfo.id}`}
-                    className="font-medium underline underline-offset-4"
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsEditingSummary(false)}
+                    className="text-muted-foreground hover:text-foreground"
                   >
-                    {classInfo.code}
-                  </Link>
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={async () => {
+                      await handleSave();
+                      setIsEditingSummary(false);
+                    }}
+                    disabled={saving}
+                  >
+                    {saving ? "Saving…" : "Save"}
+                  </Button>
                 </>
-              ) : null}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Summary</h2>
-                <Button variant="ghost" size="sm" onClick={handleSave} disabled={saving}>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsEditingSummary(true)}
+                  className="text-muted-foreground hover:text-foreground"
+                >
                   <PenLine className="mr-2 h-4 w-4" />
-                  {saving ? "Saving…" : "Save changes"}
+                  Edit
                 </Button>
-              </div>
+              )
+            }
+          >
+            {isEditingSummary ? (
               <Textarea
                 value={summary}
                 onChange={(event) => setSummary(event.target.value)}
                 rows={8}
-                placeholder="AI-generated summary will appear here automatically. You can also edit or add your own notes."
+                placeholder="Write your summary here. You can use **bold** and *italic* formatting."
+                className="resize-none bg-muted/30 border-border/50 focus:border-primary/50 font-mono text-sm"
+                autoFocus
               />
-            </section>
-
-            <section className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Key points</h2>
-              {record.keyPoints?.length ? (
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  {record.keyPoints.map((point, index) => (
-                    <li key={`${record.id}-kp-${index}`} className="rounded-md border border-border/60 bg-muted/20 p-2">
-                      {point}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
+            ) : summary ? (
+              <div className="rounded-xl bg-muted/20 border border-border/40 p-5">
+                <MarkdownContent className="prose prose-sm max-w-none dark:prose-invert">
+                  {summary}
+                </MarkdownContent>
+              </div>
+            ) : (
+              <div
+                className="rounded-xl border border-dashed border-border/50 bg-muted/20 p-6 text-center cursor-pointer hover:bg-muted/30 transition-colors"
+                onClick={() => setIsEditingSummary(true)}
+              >
                 <p className="text-sm text-muted-foreground">
-                  Key takeaways will appear here once the AI assistant finishes processing this transcript.
+                  No summary yet. Click to add one.
                 </p>
-              )}
-            </section>
-
-            <Separator />
-
-            <section className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Action items</h2>
-              {record.actionItems?.length ? (
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  {record.actionItems.map((item, index) => (
-                    <li key={`${record.id}-ai-${index}`} className="flex items-start gap-2">
-                      <span>•</span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  Tasks, deadlines, and follow-ups will be listed once they are generated or added manually.
-                </p>
-              )}
-            </section>
-
-            <Separator />
-
-            {qaInteractions.length > 0 && (
-              <>
-                <section className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="h-4 w-4 text-muted-foreground" />
-                    <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                      Questions & Answers ({qaInteractions.length})
-                    </h2>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Questions you asked during this transcription session
-                  </p>
-                  <div className="space-y-4">
-                    {qaInteractions.map((qa) => (
-                      <Card key={qa.id} className="border-border bg-muted/20">
-                        <CardHeader className="pb-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex-1">
-                              <CardTitle className="text-sm font-semibold text-foreground">
-                                Q: {qa.question}
-                              </CardTitle>
-                              <CardDescription className="mt-1 flex items-center gap-2 text-xs">
-                                <Clock className="h-3 w-3" />
-                                {qa.markerMs !== undefined ? formatMarkerClock(qa.markerMs) : format(new Date(qa.timestamp), "h:mma")}
-                              </CardDescription>
-                            </div>
-                          </div>
-                        </CardHeader>
-                        <CardContent className="space-y-2">
-                          <div className="rounded-md border border-border/60 bg-background/50 p-3">
-                            <p className="text-sm leading-relaxed text-foreground whitespace-pre-wrap">
-                              {qa.answer}
-                            </p>
-                          </div>
-                          {qa.metadata?.relevantSegments !== undefined && (
-                            <p className="text-xs text-muted-foreground">
-                              Based on {String(qa.metadata.relevantSegments)} relevant segments
-                            </p>
-                          )}
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                </section>
-                <Separator />
-              </>
+              </div>
             )}
+          </CollapsibleSection>
 
-            {loadingQA && (
-              <>
-                <section className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="h-4 w-4 text-muted-foreground animate-pulse" />
-                    <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                      Loading Q&A history...
-                    </h2>
-                  </div>
-                </section>
-                <Separator />
-              </>
-            )}
+          {/* Key Points as Badges */}
+          {record.keyPoints?.length ? (
+            <CollapsibleSection title="Key Points" count={record.keyPoints.length}>
+              <div className="flex flex-wrap gap-2">
+                {record.keyPoints.map((point, index) => (
+                  <Badge
+                    key={`${record.id}-kp-${index}`}
+                    variant="secondary"
+                    className="px-3 py-1.5 text-sm font-normal leading-relaxed whitespace-normal text-left max-w-full"
+                  >
+                    {point}
+                  </Badge>
+                ))}
+              </div>
+            </CollapsibleSection>
+          ) : null}
 
-            {!isLostRecap && relatedRecaps.length ? (
-              <>
-                <section className="space-y-3">
-                  <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                    Moments of confusion
-                  </h2>
-                  <div className="space-y-3">
-                    {relatedRecaps.map(({ entry: recap, payload }) => (
-                      <div
-                        key={recap.id}
-                        className="rounded-lg border border-border bg-muted/30 p-3"
+          {/* Full Transcript - Right after summary */}
+          <CollapsibleSection title="Transcript">
+            {(record.content || record.fullText || record.segments?.length) ? (
+              <div className="rounded-xl bg-muted/20 border border-border/40 p-6">
+                <div className="max-h-[500px] overflow-y-auto pr-2 space-y-4 scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent">
+                  {transcriptParagraphs.length > 0 ? (
+                    transcriptParagraphs.map((paragraph, idx) => (
+                      <MarkdownParagraph
+                        key={`paragraph-${idx}`}
+                        className="text-sm leading-relaxed text-foreground/90"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-semibold text-foreground">
-                            Recap @ {formatMarkerClock(payload.markerMs)}
-                          </p>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-xs"
-                            onClick={() => jumpToLostMoment(payload.markerMs, record.sessionId)}
-                          >
-                            Jump
-                          </Button>
-                        </div>
-                        {payload.structured?.summary?.length ? (
-                          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-                            {payload.structured.summary.slice(0, 3).map((item, idx) => (
-                              <li key={`${recap.id}-sum-${idx}`}>{item}</li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="mt-2 text-xs text-muted-foreground">
-                            Recap saved — open it from the overlay for full detail.
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-                <Separator />
-              </>
-            ) : null}
+                        {paragraph}
+                      </MarkdownParagraph>
+                    ))
+                  ) : (
+                    <MarkdownParagraph className="text-sm leading-relaxed text-foreground/90">
+                      {record.content || record.fullText || ""}
+                    </MarkdownParagraph>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-border/50 bg-muted/20 p-8 text-center">
+                <p className="text-sm text-muted-foreground">
+                  The full transcript will appear here once the transcription is complete.
+                </p>
+              </div>
+            )}
+          </CollapsibleSection>
 
-            <section className="space-y-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Full Transcript</h2>
-              {(record.content || record.fullText || record.segments?.length) ? (
-                <Card className="border-border">
-                  <CardContent className="p-6">
-                    <div className="prose prose-sm max-w-none dark:prose-invert">
-                      <div className="max-h-[600px] overflow-y-auto pr-2 space-y-4">
-                        {transcriptParagraphs.length > 0 ? (
-                          transcriptParagraphs.map((paragraph, idx) => (
-                            <p
-                              key={`paragraph-${idx}`}
-                              className="text-sm leading-relaxed text-foreground whitespace-pre-wrap"
-                            >
-                              {paragraph}
-                            </p>
-                          ))
-                        ) : (
-                          <p className="text-sm leading-relaxed text-foreground">
-                            {record.content || record.fullText}
+
+
+          {/* Action Items */}
+          {record.actionItems?.length ? (
+            <CollapsibleSection title="Action Items" count={record.actionItems.length}>
+              <ul className="space-y-2">
+                {record.actionItems.map((item, index) => (
+                  <li key={`${record.id}-ai-${index}`} className="flex items-start gap-3 text-sm text-foreground/80">
+                    <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-primary flex-shrink-0" />
+                    <MarkdownText>{item}</MarkdownText>
+                  </li>
+                ))}
+              </ul>
+            </CollapsibleSection>
+          ) : null}
+
+          {/* Q&A Section */}
+          {qaInteractions.length > 0 && (
+            <CollapsibleSection
+              title="Questions & Answers"
+              icon={<MessageSquare className="h-5 w-5 text-muted-foreground" />}
+              count={qaInteractions.length}
+            >
+              <div className="space-y-6">
+                {qaInteractions.map((qa) => (
+                  <div key={qa.id} className="space-y-3">
+                    {/* User Question - Right aligned */}
+                    <div className="flex justify-end">
+                      <div className="max-w-[85%] space-y-1">
+                        <div className="flex items-center justify-end gap-2">
+                          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                            You
+                          </span>
+                          <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                            <Clock className="h-2.5 w-2.5" />
+                            {qa.markerMs !== undefined ? formatMarkerClock(qa.markerMs) : format(new Date(qa.timestamp), "h:mma")}
+                          </span>
+                        </div>
+                        <div className="rounded-2xl rounded-tr-sm bg-primary/15 border border-primary/20 px-4 py-3">
+                          <p className="text-sm text-foreground">
+                            {qa.question}
                           </p>
-                        )}
+                        </div>
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              ) : (
-                <div className="rounded-lg border border-dashed border-border bg-muted/40 p-8 text-center">
-                  <p className="text-sm text-muted-foreground">
-                    The full transcript will appear here once the transcription is complete.
-                  </p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    If you just finished recording, the content should appear within a few moments.
-                  </p>
-                </div>
-              )}
-            </section>
-          </CardContent>
-        </Card>
 
+                    {/* AI Response - Left aligned */}
+                    <div className="flex justify-start">
+                      <div className="max-w-[85%] space-y-1">
+                        <div className="flex items-center gap-2">
+                          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-purple-600">
+                            <span className="text-[9px] font-bold text-white">AI</span>
+                          </div>
+                          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                            Class Partner
+                          </span>
+                        </div>
+                        <div className="rounded-2xl rounded-tl-sm bg-muted/40 border border-border/50 px-4 py-3">
+                          <MarkdownParagraph className="text-sm leading-relaxed text-foreground/90">
+                            {qa.answer}
+                          </MarkdownParagraph>
+                          {qa.metadata?.relevantSegments !== undefined && (
+                            <p className="mt-2 pt-2 border-t border-border/30 text-[11px] text-muted-foreground">
+                              Based on {String(qa.metadata.relevantSegments)} relevant transcript segments
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CollapsibleSection>
+          )}
+
+          {loadingQA && (
+            <section className="space-y-3">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="h-5 w-5 text-muted-foreground animate-pulse" />
+                <h2 className="text-sm text-muted-foreground">
+                  Loading Q&A history...
+                </h2>
+              </div>
+            </section>
+          )}
+
+          {/* Moments of Confusion */}
+          {!isLostRecap && relatedRecaps.length > 0 && (
+            <CollapsibleSection title="Moments of Confusion" count={relatedRecaps.length}>
+              <div className="space-y-3">
+                {relatedRecaps.map(({ entry: recap, payload }) => (
+                  <div
+                    key={recap.id}
+                    className="rounded-xl bg-amber-500/5 border border-amber-500/20 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-foreground">
+                        Recap @ {formatMarkerClock(payload.markerMs)}
+                      </p>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs h-7"
+                        onClick={() => jumpToLostMoment(payload.markerMs, record.sessionId)}
+                      >
+                        Jump
+                      </Button>
+                    </div>
+                    {payload.structured?.summary?.length ? (
+                      <ul className="mt-2 space-y-1 text-sm text-foreground/70">
+                        {payload.structured.summary.slice(0, 3).map((item, idx) => (
+                          <li key={`${recap.id}-sum-${idx}`} className="flex items-start gap-2">
+                            <span className="mt-2 h-1 w-1 rounded-full bg-amber-500 flex-shrink-0" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Recap saved — open it from the overlay for full detail.
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </CollapsibleSection>
+          )}
         </div>
 
-        <div className="space-y-4">
-          <Card className="border-border">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">Quick actions</CardTitle>
-              <CardDescription>Update the status or flag the session for review.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
+        {/* Sidebar */}
+        <aside className="space-y-6">
+          {/* Quick Actions */}
+          <div className="space-y-3">
+            <h3
+              className="text-sm font-medium uppercase tracking-wider text-muted-foreground"
+            >
+              Quick Actions
+            </h3>
+            <div className="space-y-2">
               {STATUS_OPTIONS.map((option) => (
                 <Button
                   key={option.value}
                   variant={record.status === option.value ? "default" : "outline"}
-                  className="w-full justify-start gap-2"
+                  className="w-full justify-start gap-2 h-9 text-sm"
                   onClick={() => handleStatusChange(option.value as typeof record.status)}
                 >
                   <BookmarkCheck className="h-4 w-4" />
                   {option.label}
                 </Button>
               ))}
-              <Button variant={record.flagged ? "destructive" : "outline"} className="w-full justify-start gap-2" onClick={toggleFlag}>
+              <Button
+                variant={record.flagged ? "destructive" : "outline"}
+                className="w-full justify-start gap-2 h-9 text-sm"
+                onClick={toggleFlag}
+              >
                 <Flag className="h-4 w-4" />
-                {record.flagged ? "Clear follow-up flag" : "Mark for follow-up"}
+                {record.flagged ? "Clear flag" : "Flag for review"}
               </Button>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
 
-          <Card className="border-border">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">Metadata</CardTitle>
-              <CardDescription>Key information pulled from the overlay session.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm text-muted-foreground">
+          {/* Metadata */}
+          <div className="space-y-3">
+            <h3
+              className="text-sm font-medium uppercase tracking-wider text-muted-foreground"
+            >
+              Session Info
+            </h3>
+            <div className="space-y-2.5 text-sm">
               <div className="flex items-center justify-between">
-                <span>Duration</span>
-                <span className="font-medium">{formatDuration(record.durationMinutes)}</span>
+                <span className="text-muted-foreground">Duration</span>
+                <span className="font-medium text-foreground">{formatDuration(record.durationMinutes)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span>Word count</span>
-                <span className="font-medium">{new Intl.NumberFormat("en-US").format(record.wordCount)}</span>
+                <span className="text-muted-foreground">Words</span>
+                <span className="font-medium text-foreground">{new Intl.NumberFormat("en-US").format(record.wordCount)}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span>Segments</span>
-                <span className="font-medium">{record.segments?.length ?? 0}</span>
+                <span className="text-muted-foreground">Segments</span>
+                <span className="font-medium text-foreground">{qaInteractions.length}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span>Questions asked</span>
-                <span className="font-medium">{qaInteractions.length}</span>
+                <span className="text-muted-foreground">Captured</span>
+                <span className="font-medium text-foreground">{format(createdAt, "MMM d, yyyy")}</span>
               </div>
-              <div className="flex items-center justify-between">
-                <span>Captured</span>
-                <span className="font-medium">{format(createdAt, "MMM d, yyyy")}</span>
-              </div>
-              {classInfo ? (
-                <div className="flex items-start justify-between gap-2">
-                  <span>Linked class</span>
-                  <Link href={`/classes/workspace?classId=${classInfo.id}`} className="flex items-center gap-1 text-primary">
+
+              {classInfo && (
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Class</span>
+                  <Link
+                    href={`/classes/workspace?classId=${classInfo.id}`}
+                    className="flex items-center gap-1.5 font-medium text-primary hover:underline"
+                  >
                     <MapPin className="h-3.5 w-3.5" />
                     {classInfo.code}
                   </Link>
                 </div>
-              ) : null}
-            </CardContent>
-          </Card>
-        </div>
+              )}
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );

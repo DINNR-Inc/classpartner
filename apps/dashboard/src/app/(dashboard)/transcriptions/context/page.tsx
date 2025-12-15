@@ -1,21 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { Brain, Save, RefreshCw, Upload, FileText, X, Loader2 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Save, RefreshCw, Upload, FileText, X, Loader2, Info } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { useSidebar } from "@/components/ui/sidebar";
 import { useClasses } from "@/lib/classes/provider";
 import { cn } from "@/lib/utils";
+import { AIResponsePreview } from "@/components/dashboard/AIResponsePreview";
 
 type ModelContextSettings = {
   globalGuidelines: string;
   includeActionItems: boolean;
   emphasiseKeyTerms: boolean;
+  showRelevantSegments: boolean;
   classContexts: Record<string, string>;
 };
 
@@ -50,6 +51,7 @@ const DEFAULT_SETTINGS: ModelContextSettings = {
     "Summarise the lecture in clear sections: recap previous material, key concepts, demonstrations, and next steps. Highlight equations or definitions explicitly and list action items.",
   includeActionItems: true,
   emphasiseKeyTerms: true,
+  showRelevantSegments: true,
   classContexts: {},
 };
 
@@ -57,13 +59,13 @@ const GLOBAL_CONTEXT_ID = "__global__";
 
 export default function ModelContextPage() {
   const { classes } = useClasses();
+  const { state: sidebarState } = useSidebar();
   const [settings, setSettings] = React.useState<ModelContextSettings>(DEFAULT_SETTINGS);
   const [saving, setSaving] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [globalUploadStatus, setGlobalUploadStatus] = React.useState<string | null>(null);
-  const [classUploadStatus, setClassUploadStatus] = React.useState<Record<string, string | null>>({});
   const [globalSources, setGlobalSources] = React.useState<ContextSourceDisplay[]>([]);
-  const [classSources, setClassSources] = React.useState<Record<string, ContextSourceDisplay[]>>({});
+  const [, setClassSources] = React.useState<Record<string, ContextSourceDisplay[]>>({});
   const modelContextBridge =
     typeof window !== "undefined"
       ? (window as unknown as { modelContext?: { get?: () => Promise<{ success: boolean; settings?: ModelContextSettings; error?: string }>; save?: (settings: ModelContextSettings) => Promise<{ success: boolean; error?: string }> } }).modelContext
@@ -80,14 +82,13 @@ export default function ModelContextPage() {
       try {
         if (modelContextBridge?.get) {
           const response = await modelContextBridge.get();
-          if (!cancelled && response?.success && response.settings) {
-            setSettings((prev) => ({ ...prev, ...response.settings }));
-            setLoading(false);
-            setGlobalUploadStatus(null);
-            setClassUploadStatus({});
-            return;
+            if (!cancelled && response?.success && response.settings) {
+              setSettings((prev) => ({ ...prev, ...response.settings }));
+              setLoading(false);
+              setGlobalUploadStatus(null);
+              return;
+            }
           }
-        }
       } catch (error) {
         console.warn("Failed to load model context from bridge", error);
       }
@@ -105,7 +106,6 @@ export default function ModelContextPage() {
       }
       if (!cancelled) {
         setGlobalUploadStatus(null);
-        setClassUploadStatus({});
       }
     };
 
@@ -152,7 +152,6 @@ export default function ModelContextPage() {
       console.error("Failed to reset model context", error);
     }
     setGlobalUploadStatus(null);
-    setClassUploadStatus({});
   }, [persist]);
 
   const toDisplaySource = React.useCallback(
@@ -172,8 +171,8 @@ export default function ModelContextPage() {
           typeof raw.metadata === "string"
             ? JSON.parse(raw.metadata)
             : raw.metadata && typeof raw.metadata === "object"
-            ? raw.metadata
-            : undefined;
+              ? raw.metadata
+              : undefined;
         if (meta && typeof meta === "object") {
           const metaObj = meta as Record<string, unknown>;
           if (typeof metaObj.chunkCount === "number") chunkCount = metaObj.chunkCount;
@@ -312,75 +311,6 @@ export default function ModelContextPage() {
     [desktopApi, refreshSources]
   );
 
-  const handleClassFileProcessed = React.useCallback(
-    async (classId: string, info: ProcessedFileInfo) => {
-      if (!classId || !info?.normalized.trim()) return;
-      const api = desktopApi;
-      const supportsBridge = Boolean(api?.invoke);
-      const tempId = `tmp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-      const tempEntry: ContextSourceDisplay = {
-        id: tempId,
-        fileName: info.file.name,
-        classId,
-        uploadedAt: Date.now(),
-        status: "processing",
-        message: "Indexing...",
-      };
-      setClassSources((prev) => ({
-        ...prev,
-        [classId]: [tempEntry, ...(prev[classId] ?? []).filter((item) => item.id !== tempId)],
-      }));
-      try {
-        setClassUploadStatus((prev) => ({
-          ...prev,
-          [classId]: `Indexing ${info.file.name}...`,
-        }));
-
-        if (!supportsBridge || !api?.invoke) {
-          throw new Error("Desktop bridge unavailable");
-        }
-
-        const response = (await api.invoke("class-context:ingest", {
-          classId,
-          fileName: info.file.name,
-          text: info.normalized,
-        })) as { success?: boolean; duplicate?: boolean; segments?: number; sourceId?: string; error?: string };
-
-        if (!response?.success) {
-          throw new Error(response?.error ?? "Failed to index document");
-        }
-
-        setClassUploadStatus((prev) => ({
-          ...prev,
-          [classId]: response.duplicate
-            ? `${info.file.name} was already indexed.`
-            : `Indexed ${info.file.name}.`,
-        }));
-        await refreshSources();
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        setClassUploadStatus((prev) => ({
-          ...prev,
-          [classId]: `Failed to index ${info.file.name}: ${message}`,
-        }));
-        setClassSources((prev) => ({
-          ...prev,
-          [classId]: (prev[classId] ?? []).map((item) =>
-            item.id === tempId ? { ...item, status: "error", message } : item
-          ),
-        }));
-      } finally {
-        if (supportsBridge) {
-          setClassSources((prev) => ({
-            ...prev,
-            [classId]: (prev[classId] ?? []).filter((item) => item.id !== tempId),
-          }));
-        }
-      }
-    },
-    [desktopApi, refreshSources]
-  );
-
   const handleRemoveSource = React.useCallback(
     async (classId: string, sourceId: string) => {
       if (!sourceId) return;
@@ -436,146 +366,169 @@ export default function ModelContextPage() {
   );
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Model context</h1>
-        <p className="text-sm text-muted-foreground">
-          Tailor how the AI assistant summarises and analyses transcripts before notes are saved to your classes.
-        </p>
-      </div>
+    <div className="flex flex-1 flex-col p-6 pt-0">
+      {/* Two Column Layout - Responsive to sidebar state */}
+      <div className={cn(
+        "grid gap-8 items-start transition-all duration-200",
+        sidebarState === "collapsed"
+          ? "lg:grid-cols-[1fr_500px]"
+          : "lg:grid-cols-[1fr_340px]"
+      )}>
+        {/* Left Column - Header + Settings */}
+        <div className="space-y-8 max-w-3xl">
+          {/* Page Header - Clean & Minimal */}
+          <header className="space-y-1">
+            <h1 style={{ fontFamily: "'Work Sans', sans-serif" }} className="text-[28px] font-semibold tracking-tight text-foreground">
+              Model context
+            </h1>
+            <p className="text-[15px] text-muted-foreground leading-relaxed max-w-2xl">
+              Tailor how the AI assistant summarises and analyses transcripts before notes are saved to your classes.
+            </p>
+          </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Card className="border-border">
-          <CardHeader className="space-y-2">
-            <CardTitle className="flex items-center gap-2 text-xl">
-              <Brain className="h-5 w-5 text-primary" />
-              Global guidelines
-            </CardTitle>
-            <CardDescription>
-              Provide high-level instructions that every transcript should follow. These apply across all classes unless
-              overridden below.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid gap-2">
-              <Label htmlFor="global-guidelines">Prompt</Label>
-              <Textarea
-                id="global-guidelines"
-                value={settings.globalGuidelines}
-                onChange={(event) =>
-                  setSettings((prev) => ({ ...prev, globalGuidelines: event.target.value }))
-                }
-                rows={8}
-              />
-            </div>
+          <div className="space-y-10">
+            {/* Global Guidelines Section */}
+            <section className="space-y-6">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 style={{ fontFamily: "'Work Sans', sans-serif" }} className="text-lg font-semibold text-foreground">
+                    Global guidelines
+                  </h2>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button type="button" className="text-muted-foreground hover:text-foreground transition-colors">
+                        <Info className="h-4 w-4" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="max-w-[240px]">
+                      <p>These settings affect the <strong>Live Summary</strong> feature only, not AI chat responses.</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+                <p className="text-[13px] text-muted-foreground mt-1">
+                  Instructions that apply across all classes unless overridden below.
+                </p>
+              </div>
 
-            <div className="flex flex-wrap gap-4">
-              <ToggleSetting
-                id="action-items"
-                title="Include action items"
-                description="Generate a bullet list of tasks, deadlines, or follow-up questions."
-                checked={settings.includeActionItems}
-                onCheckedChange={(checked) =>
-                  setSettings((prev) => ({ ...prev, includeActionItems: checked }))
-                }
-              />
-              <ToggleSetting
-                id="emphasise-terms"
-                title="Emphasise key terms"
-                description="Highlight terminology, formulas, and references explicitly."
-                checked={settings.emphasiseKeyTerms}
-                onCheckedChange={(checked) =>
-                  setSettings((prev) => ({ ...prev, emphasiseKeyTerms: checked }))
-                }
-              />
-            </div>
+              <div className="space-y-5">
+                {/* Prompt Textarea */}
+                <div className="space-y-2">
+                  <Label htmlFor="global-guidelines" className="text-[13px] font-medium text-foreground">
+                    Prompt
+                  </Label>
+                  <Textarea
+                    id="global-guidelines"
+                    value={settings.globalGuidelines}
+                    onChange={(event) =>
+                      setSettings((prev) => ({ ...prev, globalGuidelines: event.target.value }))
+                    }
+                    rows={6}
+                    className="resize-none bg-transparent border-border/60 focus:border-primary/50 transition-colors text-[14px]"
+                  />
+                </div>
 
-            <UploadDropZone
-              label="Drop reference files or click to upload"
-              status={globalUploadStatus}
-              disabled={loading}
-              onStatusChange={setGlobalUploadStatus}
-              onFileProcessed={handleGlobalFileProcessed}
-            />
-            <ContextFileList
-              items={globalSources}
-              onRemove={(id) => handleRemoveSource(GLOBAL_CONTEXT_ID, id)}
-            />
+                {/* Toggle Settings - Inline Layout */}
+                <div className="flex flex-col sm:flex-row gap-4">
+                  <ToggleSetting
+                    id="action-items"
+                    title="Include action items"
+                    description="Generate a bullet list of tasks, deadlines, or follow-up questions."
+                    checked={settings.includeActionItems}
+                    onCheckedChange={(checked) =>
+                      setSettings((prev) => ({ ...prev, includeActionItems: checked }))
+                    }
+                  />
+                  <ToggleSetting
+                    id="emphasise-terms"
+                    title="Emphasise key terms"
+                    description="Highlight terminology, formulas, and references explicitly."
+                    checked={settings.emphasiseKeyTerms}
+                    onCheckedChange={(checked) =>
+                      setSettings((prev) => ({ ...prev, emphasiseKeyTerms: checked }))
+                    }
+                  />
+                </div>
 
-            <Separator />
+                {/* Upload Zone */}
+                <UploadDropZone
+                  label="Drop reference files or click to upload"
+                  status={globalUploadStatus}
+                  disabled={loading}
+                  onStatusChange={setGlobalUploadStatus}
+                  onFileProcessed={handleGlobalFileProcessed}
+                />
+                <ContextFileList
+                  items={globalSources}
+                  onRemove={(id) => handleRemoveSource(GLOBAL_CONTEXT_ID, id)}
+                />
+              </div>
+            </section>
 
+            {/* Subtle Divider */}
+            <div className="h-px bg-border/50" />
+
+            {/* Chat Settings Section */}
+            <section className="space-y-6">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 style={{ fontFamily: "'Work Sans', sans-serif" }} className="text-lg font-semibold text-foreground">
+                    Chat settings
+                  </h2>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button type="button" className="text-muted-foreground hover:text-foreground transition-colors">
+                        <Info className="h-4 w-4" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="max-w-[240px]">
+                      <p>These settings affect the <strong>AI Chat</strong> feature in the overlay.</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+                <p className="text-[13px] text-muted-foreground mt-1">
+                  Configure how chat responses are displayed.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <ToggleSetting
+                  id="show-relevant-segments"
+                  title="Show relevant segments"
+                  description="Display transcript snippets that the AI used to form its response."
+                  checked={settings.showRelevantSegments}
+                  onCheckedChange={(checked) =>
+                    setSettings((prev) => ({ ...prev, showRelevantSegments: checked }))
+                  }
+                />
+              </div>
+            </section>
+
+            {/* Subtle Divider */}
+            <div className="h-px bg-border/50" />
+
+            {/* Action Buttons */}
             <div className="flex items-center gap-3">
-              <Button onClick={handleSave} disabled={saving || loading}>
+              <Button onClick={handleSave} disabled={saving || loading} className="h-10 px-5">
                 <Save className="mr-2 h-4 w-4" />
-                {saving ? "Saving..." : loading ? "Loading..." : "Save model context"}
+                {saving ? "Saving..." : loading ? "Loading..." : "Save context"}
               </Button>
-              <Button type="button" variant="ghost" onClick={handleReset} disabled={saving || loading}>
+              <Button type="button" variant="ghost" onClick={handleReset} disabled={saving || loading} className="h-10 px-4 text-muted-foreground hover:text-foreground">
                 <RefreshCw className="mr-2 h-4 w-4" />
                 Reset to defaults
               </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        <Card className="border-border">
-          <CardHeader className="space-y-2">
-            <CardTitle className="text-xl">Class-specific overrides</CardTitle>
-            <CardDescription>
-              Add context for modules that need specialised summaries, e.g. lab steps, performance notes, or references.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {classes.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                You have not added any classes yet. Create one from the sidebar to customise its AI behaviour.
-              </p>
-            ) : (
-              classes.map((cls) => {
-                const value = settings.classContexts[cls.id] ?? "";
-                const status = classUploadStatus[cls.id] ?? null;
-                return (
-                  <Collapsible key={cls.id} className="rounded-xl border border-border">
-                    <CollapsibleTrigger className="w-full px-4 py-3 text-left text-sm font-medium hover:bg-muted/40">
-                      {cls.code} — {cls.name}
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <div className="space-y-2 border-t border-border bg-muted/20 p-4">
-                        <Label htmlFor={`ctx-${cls.id}`} className="text-xs text-muted-foreground uppercase">
-                          Custom instructions
-                        </Label>
-                        <Textarea
-                          id={`ctx-${cls.id}`}
-                          placeholder="Describe what to emphasise for this module."
-                          value={value}
-                          onChange={(event) =>
-                            setSettings((prev) => ({
-                              ...prev,
-                              classContexts: { ...prev.classContexts, [cls.id]: event.target.value },
-                            }))
-                          }
-                          rows={6}
-                        />
-                        <UploadDropZone
-                          label="Attach lecture references"
-                          disabled={loading}
-                          status={status}
-                          onStatusChange={(message) =>
-                            setClassUploadStatus((prev) => ({ ...prev, [cls.id]: message }))
-                          }
-                          onFileProcessed={(info) => handleClassFileProcessed(cls.id, info)}
-                        />
-                        <ContextFileList
-                          items={classSources[cls.id] ?? []}
-                          onRemove={(id) => handleRemoveSource(cls.id, id)}
-                        />
-                      </div>
-                    </CollapsibleContent>
-                  </Collapsible>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
+        {/* Right Column - AI Response Preview */}
+        <div className="hidden lg:block sticky top-16 self-start mt-4">
+          <AIResponsePreview
+            guidelines={settings.globalGuidelines}
+            includeActionItems={settings.includeActionItems}
+            emphasiseKeyTerms={settings.emphasiseKeyTerms}
+            showRelevantSegments={settings.showRelevantSegments}
+          />
+        </div>
       </div>
     </div>
   );
@@ -595,13 +548,13 @@ function ToggleSetting({
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex flex-1 min-w-[220px] items-start gap-3 rounded-xl border border-border bg-muted/30 p-4">
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
-      <div>
-        <Label htmlFor={id} className="text-sm font-semibold">
+    <div className="flex flex-1 min-w-[200px] items-start gap-3 py-3 px-3 rounded-lg hover:bg-muted/20 transition-colors">
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} className="mt-0.5" />
+      <div className="space-y-0.5">
+        <Label htmlFor={id} className="text-[13px] font-medium text-foreground cursor-pointer">
           {title}
         </Label>
-        <p className="text-xs text-muted-foreground">{description}</p>
+        <p className="text-[12px] text-muted-foreground leading-relaxed">{description}</p>
       </div>
     </div>
   );
@@ -619,7 +572,7 @@ function ContextFileList({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1">
       {items.map((item) => {
         const isProcessing = item.status === "processing";
         const isError = item.status === "error";
@@ -628,23 +581,28 @@ function ContextFileList({
           <div
             key={item.id}
             className={cn(
-              "flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 transition-colors",
-              isError && "border-destructive/40 bg-destructive/5"
+              "flex items-center justify-between py-2.5 px-3 rounded-lg transition-colors group hover:bg-muted/30",
+              isError && "bg-destructive/5"
             )}
           >
             <div className="flex min-w-0 items-center gap-3">
-              <FileText
-                className={cn(
-                  "h-4 w-4 text-muted-foreground",
-                  isProcessing && "animate-pulse",
-                  isError && "text-destructive"
-                )}
-              />
+              <div className={cn(
+                "flex items-center justify-center w-8 h-8 rounded-md bg-muted/50",
+                isError && "bg-destructive/10"
+              )}>
+                <FileText
+                  className={cn(
+                    "h-4 w-4 text-muted-foreground",
+                    isProcessing && "animate-pulse",
+                    isError && "text-destructive"
+                  )}
+                />
+              </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-foreground">{item.fileName}</p>
+                <p className="truncate text-[13px] font-medium text-foreground">{item.fileName}</p>
                 <p
                   className={cn(
-                    "text-xs text-muted-foreground",
+                    "text-[11px] text-muted-foreground",
                     isProcessing && "text-foreground",
                     isError && "text-destructive"
                   )}
@@ -657,14 +615,14 @@ function ContextFileList({
               variant="ghost"
               size="icon"
               className={cn(
-                "h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground",
-                isError && "text-destructive hover:text-destructive"
+                "h-7 w-7 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground hover:bg-muted/40 transition-all",
+                isError && "text-destructive hover:text-destructive opacity-100"
               )}
               onClick={() => onRemove(item.id)}
               disabled={isProcessing}
               title="Remove file"
             >
-              {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+              {isProcessing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
             </Button>
           </div>
         );
@@ -788,10 +746,11 @@ function UploadDropZone({ label, status, onAppend, onStatusChange, disabled, onF
         onDragLeave={(event) => handleDrag(event, false)}
         onDrop={handleDrop}
         className={cn(
-          "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-4 text-center transition",
-          dragActive ? "border-primary bg-primary/10" : "",
-          disabled ? "opacity-60" : "hover:border-primary/70"
+          "flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/60 py-6 px-4 text-center transition-all duration-200",
+          dragActive ? "border-primary bg-primary/5 scale-[1.01]" : "bg-transparent",
+          disabled ? "opacity-50 cursor-not-allowed" : "hover:border-primary/50 hover:bg-muted/20 cursor-pointer"
         )}
+        onClick={() => !disabled && !busy && inputRef.current?.click()}
       >
         <input
           ref={inputRef}
@@ -802,25 +761,17 @@ function UploadDropZone({ label, status, onAppend, onStatusChange, disabled, onF
           onChange={handleInputChange}
           disabled={disabled || busy}
         />
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-          <Upload className="h-4 w-4" />
-          <span>{label}</span>
+        <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-muted/50">
+          <Upload className="h-5 w-5 text-muted-foreground" />
         </div>
-        <p className="text-xs text-muted-foreground">
-          {disabled ? "Upload unavailable while loading" : "Supports .txt, .md, .json, .csv, and .pdf files (first 20 pages)."}
-        </p>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={disabled || busy}
-          onClick={() => inputRef.current?.click()}
-        >
-          <FileText className="mr-2 h-4 w-4" />
-          Choose files
-        </Button>
+        <div className="space-y-1">
+          <p className="text-[13px] font-medium text-foreground">{label}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {disabled ? "Upload unavailable while loading" : "Supports .txt, .md, .json, .csv, and .pdf"}
+          </p>
+        </div>
       </div>
-      {status ? <p className="text-xs text-muted-foreground">{status}</p> : null}
+      {status ? <p className="text-[12px] text-muted-foreground pl-1">{status}</p> : null}
     </div>
   );
 }
@@ -951,8 +902,8 @@ async function describePdfPageVisuals(page: unknown, pageNumber: number, fileNam
         typeof response?.answer === 'string'
           ? response.answer
           : typeof response?.summary === 'string'
-          ? response.summary
-          : null;
+            ? response.summary
+            : null;
       return candidate ? candidate.trim() : null;
     } catch (error) {
       console.warn('[AI] Failed to describe PDF visuals:', error);
