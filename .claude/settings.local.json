@@ -12,7 +12,9 @@
       "Bash(npx shadcn@latest add https://cult-ui.com/r/shift-card.json)",
       "Bash(ls:*)",
       "Bash(cat:*)",
-      "Bash(npm run build:*)"
+      "Bash(npm run build:*)",
+      "Bash(cd /Users/karthiksivasubramanian/Documents/Classpartner\\ V2/classpartner/apps/dashboard && npm run clean:*)",
+      "mcp__ide__getDiagnostics"
     ]
   },
   "enabledMcpjsonServers": [

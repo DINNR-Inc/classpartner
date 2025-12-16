@@ -1,12 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { Pin, Archive, Trash2, type LucideIcon } from "lucide-react";
-import { ShiftCard } from "@/components/ui/shift-card";
-import { Badge } from "@/components/ui/badge";
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { Pin, Archive, Trash2, ArrowRight, type LucideIcon } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
 import type { ClassItem } from "@/lib/classes/provider";
+import { cn } from "@/lib/utils";
 
 interface ClassShiftCardProps {
   classItem: ClassItem;
@@ -33,136 +34,193 @@ export function ClassShiftCard({
   onArchive,
   onDelete,
 }: ClassShiftCardProps) {
-  return (
-    <Link
-      href={`/classes/workspace?classId=${classItem.id}`}
-      className="block relative"
-    >
-      {/* Background image layer */}
-      <div
-        className="absolute inset-0 rounded-xl overflow-hidden"
-        style={{ zIndex: -1 }}
-      >
-        <div
-          className="absolute inset-0 opacity-60"
-          style={{
-            background: `
-              radial-gradient(circle at 20% 30%, rgba(${accentRgb}, 0.4) 0%, transparent 50%),
-              radial-gradient(circle at 80% 70%, rgba(${accentRgb}, 0.3) 0%, transparent 50%),
-              radial-gradient(circle at 50% 50%, rgba(${accentRgb}, 0.2) 0%, transparent 70%),
-              linear-gradient(135deg,
-                hsl(var(--background)) 0%,
-                color-mix(in srgb, ${accentColor} 15%, hsl(var(--background))) 100%
-              )
-            `,
-          }}
-        />
-        {/* Noise texture overlay for more depth */}
-        <div
-          className="absolute inset-0 opacity-[0.03] mix-blend-overlay"
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' /%3E%3C/svg%3E")`,
-            backgroundSize: '200px 200px',
-          }}
-        />
-      </div>
+  const router = useRouter();
+  const [archiveDialogOpen, setArchiveDialogOpen] = React.useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
 
-      <ShiftCard
-        className="w-full h-[110px] relative"
+  const handleOpenClass = () => {
+    router.push(`/classes/workspace?classId=${classItem.id}`);
+  };
+
+  const handleArchive = async () => {
+    const result = await onArchive(classItem.id, true);
+    if (result.success) {
+      setArchiveDialogOpen(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    const result = await onDelete(classItem.id);
+    if (result.success) {
+      setDeleteDialogOpen(false);
+    }
+  };
+
+  return (
+    <>
+      <div
+        className={cn(
+          "group relative w-full overflow-hidden rounded-xl shadow-lg",
+          "transition-all duration-300 ease-in-out hover:shadow-2xl hover:-translate-y-2",
+          "h-[200px]",
+          "border border-border"
+        )}
         style={{
+          backgroundColor: `rgba(${accentRgb}, 0.05)`,
           borderLeft: `4px solid ${accentColor}`,
         }}
-        topContent={
-          <div className="flex items-center gap-2">
+      >
+        {/* Full Color Overlay on Hover */}
+        <div
+          className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+          style={{
+            backgroundColor: `rgba(${accentRgb}, 0.2)`,
+          }}
+        />
+
+        {/* Content Container */}
+        <div className="relative flex h-full flex-col justify-between p-5 text-card-foreground">
+          {/* Top Section: Icon and Code (aligned horizontally on hover) */}
+          <div className="flex items-center gap-3">
+            {/* Icon - shifts left on hover */}
             <div
-              className="rounded-md p-1.5 flex items-center justify-center flex-shrink-0"
-              style={{ backgroundColor: `rgba(${accentRgb}, 0.15)` }}
+              className="flex h-10 w-10 items-center justify-center rounded-full shrink-0 transition-all duration-500 ease-in-out group-hover:-translate-x-2"
+              style={{
+                backgroundColor: `rgba(${accentRgb}, 0.15)`,
+                border: `2px solid rgba(${accentRgb}, 0.3)`,
+              }}
             >
-              <Icon className="h-3.5 w-3.5" style={{ color: accentColor }} />
+              <Icon className="h-5 w-5" style={{ color: accentColor }} />
             </div>
-            <h3 className="text-sm font-semibold truncate" style={{ color: accentColor }}>
-              {classItem.code}
-            </h3>
+
+            {/* Class Code - slides in from right on hover */}
+            <div className="overflow-hidden">
+              <h3
+                className="text-2xl font-bold opacity-0 translate-x-4 transition-all duration-500 ease-in-out group-hover:opacity-100 group-hover:translate-x-0"
+                style={{ color: accentColor }}
+              >
+                {classItem.code}
+              </h3>
+            </div>
           </div>
-        }
-        topAnimateContent={
-          <Badge
-            variant="secondary"
-            className="rounded-full text-[10px] font-medium px-2 py-0.5 mt-1.5"
-            style={{
-              backgroundColor: `rgba(${accentRgb}, 0.12)`,
-              color: accentColor,
-              borderColor: `rgba(${accentRgb}, 0.25)`,
-            }}
-          >
-            {transcriptCount} session{transcriptCount === 1 ? "" : "s"}
-          </Badge>
-        }
-        middleContent={
-          <div className="w-full">
-            <p className="text-base font-medium text-foreground line-clamp-2 leading-tight">
-              {classItem.name}
-            </p>
-            {lastActivity && (
-              <p className="text-[10px] text-muted-foreground mt-1">
-                {formatDistanceToNow(new Date(lastActivity), { addSuffix: true })}
+
+          {/* Middle Section: Details (slides up on hover) */}
+          <div className="space-y-2 transition-transform duration-500 ease-in-out group-hover:-translate-y-14">
+            <div>
+              <h3
+                className="text-2xl font-bold group-hover:opacity-0 transition-opacity duration-300"
+                style={{ color: accentColor }}
+              >
+                {classItem.code}
+              </h3>
+              <p className="text-xs text-muted-foreground line-clamp-1">{classItem.name}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {transcriptCount} {transcriptCount === 1 ? "session" : "sessions"}
+                {lastActivity && ` • ${formatDistanceToNow(new Date(lastActivity), { addSuffix: true })}`}
               </p>
-            )}
+            </div>
           </div>
-        }
-        bottomContent={
-          <div
-            className="w-full flex items-center justify-end gap-0.9 pb-5"
-            onClick={(e) => e.preventDefault()}
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 hover:bg-accent/50"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onTogglePin(classItem.id);
-              }}
-              title={isPinned ? "Unpin class" : "Pin class"}
-            >
-              <Pin
-                className="h-3.5 w-3.5"
+
+          {/* Bottom Section: Actions (revealed on hover) */}
+          <div className="absolute -bottom-20 left-0 w-full p-5 opacity-0 transition-all duration-500 ease-in-out group-hover:bottom-0 group-hover:opacity-100">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-10 w-10 rounded-full hover:bg-accent border border-border"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onTogglePin(classItem.id);
+                  }}
+                  title={isPinned ? "Unpin" : "Pin"}
+                >
+                  <Pin
+                    className="h-4 w-4"
+                    style={{
+                      color: isPinned ? accentColor : 'currentColor',
+                      fill: isPinned ? accentColor : 'none'
+                    }}
+                  />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-10 w-10 rounded-full hover:bg-accent border border-border"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setArchiveDialogOpen(true);
+                  }}
+                  title="Archive"
+                >
+                  <Archive className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-10 w-10 rounded-full hover:bg-destructive/10 hover:text-destructive border border-border"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setDeleteDialogOpen(true);
+                  }}
+                  title="Delete"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <Button
+                size="lg"
+                className="shadow-lg"
                 style={{
-                  color: isPinned ? accentColor : 'currentColor',
-                  fill: isPinned ? accentColor : 'none'
+                  backgroundColor: accentColor,
+                  color: 'white',
                 }}
-              />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 hover:bg-accent/50"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                void onArchive(classItem.id, true);
-              }}
-              title="Archive class"
-            >
-              <Archive className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 hover:bg-destructive/10 hover:text-destructive"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                void onDelete(classItem.id);
-              }}
-              title="Delete class"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+                onClick={handleOpenClass}
+              >
+                Open <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
           </div>
-        }
-      />
-    </Link>
+        </div>
+      </div>
+
+      {/* Archive Dialog */}
+      <AlertDialog open={archiveDialogOpen} onOpenChange={setArchiveDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Archive this class?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Archived classes are moved to the archive tab and become read-only. You can unarchive them later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleArchive}>Archive</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-destructive">Delete this class?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the class and all associated data, including notes and transcriptions.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
