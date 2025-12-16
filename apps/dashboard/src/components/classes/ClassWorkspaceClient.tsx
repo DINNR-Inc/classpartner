@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import * as React from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, BookOpen, GraduationCap, Beaker, Calculator, Globe, Palette, Music, Code, MoreVertical, Pin, Archive, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, BookOpen, GraduationCap, Beaker, Calculator, Globe, Palette, Music, Code, MoreVertical, Archive, Trash2 } from "lucide-react";
 import ClassDashboardPage from "@/components/classes/ClassDashboardPage";
+import { ClassShiftCard } from "@/components/classes/ClassShiftCard";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -339,116 +339,19 @@ function ClassWorkspaceLanding({
               const isPinned = pinnedIds.includes(cls.id);
 
               return (
-                <div key={cls.id} className="group relative">
-                  <Link
-                    href={`/classes/workspace?classId=${cls.id}`}
-                    className="block"
-                  >
-                    <Card
-                      className="relative overflow-hidden rounded-2xl backdrop-blur-sm bg-background cursor-pointer h-full transition-all duration-300"
-                      style={{
-                        borderWidth: '1px',
-                        borderColor: 'hsl(var(--border) / 0.6)',
-                        borderLeftWidth: '4px',
-                        borderLeftColor: accentColor,
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = accentColor;
-                        e.currentTarget.style.borderLeftColor = accentColor;
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = 'hsl(var(--border) / 0.6)';
-                        e.currentTarget.style.borderLeftColor = accentColor;
-                      }}
-                    >
-                      <CardHeader className="space-y-2.5 p-4">
-                        <div className="flex items-start justify-between gap-2.5">
-                          <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                            <div
-                              className="rounded-lg p-2 flex items-center justify-center flex-shrink-0"
-                              style={{ backgroundColor: `color-mix(in srgb, ${accentColor} 15%, transparent)` }}
-                            >
-                              <Icon className="h-4 w-4" style={{ color: accentColor }} />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <CardTitle className="text-base font-semibold leading-tight mb-0.5 truncate">
-                                {cls.code}
-                              </CardTitle>
-                              <p className="text-xs text-muted-foreground line-clamp-2">
-                                {cls.name}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge
-                            variant="secondary"
-                            className="rounded-full text-xs font-medium px-2 py-0.5"
-                            style={{
-                              backgroundColor: `color-mix(in srgb, ${accentColor} 10%, transparent)`,
-                              color: accentColor,
-                              borderColor: `color-mix(in srgb, ${accentColor} 30%, transparent)`,
-                            }}
-                          >
-                            {transcriptCount} session{transcriptCount === 1 ? "" : "s"}
-                          </Badge>
-                          {lastActivity && (
-                            <span className="text-xs text-muted-foreground">
-                              • {formatDistanceToNow(new Date(lastActivity), { addSuffix: true })}
-                            </span>
-                          )}
-                        </div>
-                      </CardHeader>
-                    </Card>
-                  </Link>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 hover:bg-accent transition-opacity z-10"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                        }}
-                      >
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                      <DropdownMenuItem
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void onTogglePin(cls.id);
-                        }}
-                      >
-                        <Pin className="mr-2 h-4 w-4" />
-                        {isPinned ? "Unpin" : "Pin"}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void onArchive(cls.id, true);
-                        }}
-                      >
-                        <Archive className="mr-2 h-4 w-4" />
-                        Archive
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void onDelete(cls.id);
-                        }}
-                      >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
+                <ClassShiftCard
+                  key={cls.id}
+                  classItem={cls}
+                  transcriptCount={transcriptCount}
+                  lastActivity={lastActivity}
+                  accentColor={accentColor}
+                  accentRgb={accentRgb}
+                  Icon={Icon}
+                  isPinned={isPinned}
+                  onTogglePin={onTogglePin}
+                  onArchive={onArchive}
+                  onDelete={onDelete}
+                />
               );
             })}
           </div>
@@ -475,116 +378,19 @@ function ClassWorkspaceLanding({
               const isPinned = pinnedIds.includes(cls.id);
 
               return (
-                <div key={cls.id} className="group relative">
-                  <Link
-                    href={`/classes/workspace?classId=${cls.id}`}
-                    className="block"
-                  >
-                    <Card
-                      className="relative overflow-hidden rounded-2xl backdrop-blur-sm bg-background cursor-pointer h-full transition-all duration-300"
-                      style={{
-                        borderWidth: '1px',
-                        borderColor: 'hsl(var(--border) / 0.6)',
-                        borderLeftWidth: '4px',
-                        borderLeftColor: accentColor,
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = accentColor;
-                        e.currentTarget.style.borderLeftColor = accentColor;
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = 'hsl(var(--border) / 0.6)';
-                        e.currentTarget.style.borderLeftColor = accentColor;
-                      }}
-                    >
-                      <CardHeader className="space-y-2.5 p-4">
-                        <div className="flex items-start justify-between gap-2.5">
-                          <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                            <div
-                              className="rounded-lg p-2 flex items-center justify-center flex-shrink-0"
-                              style={{ backgroundColor: `color-mix(in srgb, ${accentColor} 15%, transparent)` }}
-                            >
-                              <Icon className="h-4 w-4" style={{ color: accentColor }} />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <CardTitle className="text-base font-semibold leading-tight mb-0.5 truncate">
-                                {cls.code}
-                              </CardTitle>
-                              <p className="text-xs text-muted-foreground line-clamp-2">
-                                {cls.name}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge
-                            variant="secondary"
-                            className="rounded-full text-xs font-medium px-2 py-0.5"
-                            style={{
-                              backgroundColor: `color-mix(in srgb, ${accentColor} 10%, transparent)`,
-                              color: accentColor,
-                              borderColor: `color-mix(in srgb, ${accentColor} 30%, transparent)`,
-                            }}
-                          >
-                            {transcriptCount} session{transcriptCount === 1 ? "" : "s"}
-                          </Badge>
-                          {lastActivity && (
-                            <span className="text-xs text-muted-foreground">
-                              • {formatDistanceToNow(new Date(lastActivity), { addSuffix: true })}
-                            </span>
-                          )}
-                        </div>
-                      </CardHeader>
-                    </Card>
-                  </Link>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 hover:bg-accent transition-opacity z-10"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                        }}
-                      >
-                        <MoreVertical className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                      <DropdownMenuItem
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void onTogglePin(cls.id);
-                        }}
-                      >
-                        <Pin className="mr-2 h-4 w-4" />
-                        {isPinned ? "Unpin" : "Pin"}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void onArchive(cls.id, true);
-                        }}
-                      >
-                        <Archive className="mr-2 h-4 w-4" />
-                        Archive
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void onDelete(cls.id);
-                        }}
-                      >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
+                <ClassShiftCard
+                  key={cls.id}
+                  classItem={cls}
+                  transcriptCount={transcriptCount}
+                  lastActivity={lastActivity}
+                  accentColor={accentColor}
+                  accentRgb={accentRgb}
+                  Icon={Icon}
+                  isPinned={isPinned}
+                  onTogglePin={onTogglePin}
+                  onArchive={onArchive}
+                  onDelete={onDelete}
+                />
               );
             })}
           </div>
@@ -630,7 +436,7 @@ function ClassWorkspaceLanding({
                   const transcriptCount = transcriptionCounts[cls.id] ?? 0;
                   const lastActivity = lastActivityDates[cls.id];
                   const restoring = restoreBusyId === cls.id;
-                  const { color: accentColor, rgb: accentRgb } = getAccentColor(cls.id);
+                  const { color: accentColor } = getAccentColor(cls.id);
                   const Icon = getClassIcon(cls.code, cls.name);
 
                   return (
