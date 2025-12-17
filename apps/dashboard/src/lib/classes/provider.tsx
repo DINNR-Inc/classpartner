@@ -8,6 +8,12 @@ export type ClassItem = {
   code: string;
   name: string;
   slug: string;
+  /** Accent colour for the class card (hex format) */
+  colour?: string;
+  /** RGB values for the colour (e.g., "59, 130, 246") */
+  colourRgb?: string;
+  /** Icon name for the class card */
+  icon?: string;
   /** optional count shown in UI; defaults to 0 when missing */
   transcriptions?: number;
   archived?: boolean;
@@ -375,10 +381,21 @@ function classItemToBridgePayload(item: ClassItem) {
     metadata.transcriptions = item.transcriptions;
   }
 
+  // Store colourRgb in metadata for easy retrieval
+  if (item.colourRgb) {
+    metadata.colourRgb = item.colourRgb;
+  }
+
+  // Store icon in metadata
+  if (item.icon) {
+    metadata.icon = item.icon;
+  }
+
   return {
     id: item.id,
     code: item.code || undefined,
     name: item.name,
+    colour: item.colour || undefined,
     metadata,
     createdAt: Date.now(),
   };
@@ -388,6 +405,7 @@ function mapBridgeClassRecord(raw: Record<string, unknown>): ClassItem {
   const name = typeof raw.name === "string" ? raw.name : "Untitled class";
   const id = typeof raw.id === "string" ? raw.id : String(raw.id ?? slugify(name));
   const code = typeof raw.code === "string" ? raw.code : "";
+  const colour = typeof raw.colour === "string" ? raw.colour : undefined;
   const metadata =
     raw.metadata && typeof raw.metadata === "object" && raw.metadata !== null ? (raw.metadata as Record<string, unknown>) : {};
   const slugFromMeta = typeof metadata.slug === "string" ? metadata.slug : undefined;
@@ -395,12 +413,17 @@ function mapBridgeClassRecord(raw: Record<string, unknown>): ClassItem {
   const transcriptions =
     typeof metadata.transcriptions === "number" ? metadata.transcriptions : undefined;
   const archived = typeof metadata.archived === "boolean" ? metadata.archived : Boolean(metadata.archived);
+  const colourRgb = typeof metadata.colourRgb === "string" ? metadata.colourRgb : undefined;
+  const icon = typeof metadata.icon === "string" ? metadata.icon : undefined;
 
   return {
     id,
     code,
     name,
     slug,
+    colour,
+    colourRgb,
+    icon,
     transcriptions,
     archived,
     metadata: metadata as unknown as ClassMetadata,

@@ -1,10 +1,12 @@
 "use client";
 
-import { ArrowRight, FileText } from "lucide-react";
+import { ArrowRight, FileText, GraduationCap } from "lucide-react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { useDashboardData } from "@/lib/dashboard/provider";
 import { useClasses } from "@/lib/classes/provider";
+import { getIconByName } from "@/components/classes/AppearanceEditor";
+import { Badge } from "@/components/ui/badge";
 
 export default function RecentTranscriptionsCard({ className = "" }: { className?: string }) {
   const { recentTranscriptions, ready } = useDashboardData();
@@ -70,19 +72,9 @@ export default function RecentTranscriptionsCard({ className = "" }: { className
             {items.map((tx) => {
               const classInfo = tx.classId ? classes.find((cls) => cls.id === tx.classId) : undefined;
 
-              // Generate consistent random color based on tx.id
-              const colors = [
-                { bg: 'bg-blue-500/10', hover: 'group-hover:bg-blue-500/20', text: 'text-blue-500' },
-                { bg: 'bg-green-500/10', hover: 'group-hover:bg-green-500/20', text: 'text-green-500' },
-                { bg: 'bg-purple-500/10', hover: 'group-hover:bg-purple-500/20', text: 'text-purple-500' },
-                { bg: 'bg-orange-500/10', hover: 'group-hover:bg-orange-500/20', text: 'text-orange-500' },
-                { bg: 'bg-pink-500/10', hover: 'group-hover:bg-pink-500/20', text: 'text-pink-500' },
-                { bg: 'bg-red-500/10', hover: 'group-hover:bg-red-500/20', text: 'text-red-500' },
-                { bg: 'bg-teal-500/10', hover: 'group-hover:bg-teal-500/20', text: 'text-teal-500' },
-                { bg: 'bg-indigo-500/10', hover: 'group-hover:bg-indigo-500/20', text: 'text-indigo-500' },
-              ];
-              const colorIndex = tx.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) % colors.length;
-              const color = colors[colorIndex];
+              const accentColor = classInfo?.colour || "#64748b"; // Default to Slate if no class
+              const accentRgb = classInfo?.colourRgb || "100, 116, 139";
+              const Icon = classInfo?.icon ? getIconByName(classInfo.icon) : (classInfo ? GraduationCap : FileText);
 
               return (
                 <Link
@@ -92,10 +84,18 @@ export default function RecentTranscriptionsCard({ className = "" }: { className
                 >
                   {/* Title */}
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className={`flex-shrink-0 h-8 w-8 rounded-lg ${color.bg} flex items-center justify-center ${color.hover} transition-colors`}>
-                      <FileText className={`h-4 w-4 ${color.text}`} />
+                    <div
+                      className="flex-shrink-0 h-8 w-8 rounded-lg flex items-center justify-center transition-colors"
+                      style={{
+                        backgroundColor: `rgba(${accentRgb}, 0.1)`,
+                        color: accentColor
+                      }}
+                    >
+                      <Icon className="h-4 w-4" />
                     </div>
-                    <span className="text-sm font-medium truncate group-hover:text-primary transition-colors">
+                    <span
+                      className="text-sm font-medium truncate transition-colors group-hover:text-foreground"
+                    >
                       {tx.title.replace(/\s*—\s*.*$/, '')}
                     </span>
                   </div>
@@ -106,8 +106,22 @@ export default function RecentTranscriptionsCard({ className = "" }: { className
                   </div>
 
                   {/* Class */}
-                  <div className="text-sm text-muted-foreground text-right w-32 truncate">
-                    {classInfo ? classInfo.code : "—"}
+                  <div className="flex justify-end w-32">
+                    {classInfo ? (
+                      <Badge
+                        variant="secondary"
+                        className="font-normal rounded-full"
+                        style={{
+                          backgroundColor: `rgba(${accentRgb}, 0.1)`,
+                          color: accentColor,
+                          border: `1px solid rgba(${accentRgb}, 0.2)`
+                        }}
+                      >
+                        {classInfo.code}
+                      </Badge>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">—</span>
+                    )}
                   </div>
                 </Link>
               );

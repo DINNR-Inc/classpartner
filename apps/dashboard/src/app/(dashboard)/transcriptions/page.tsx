@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/select";
 import { useDashboardData } from "@/lib/dashboard/provider";
 import { useClasses } from "@/lib/classes/provider";
+import { Badge } from "@/components/ui/badge";
+import { getIconByName } from "@/components/classes/AppearanceEditor";
 
 function formatDuration(minutes: number) {
   if (!minutes) return "—";
@@ -143,6 +145,10 @@ export default function TranscriptionsPage() {
             {filtered.map((tx) => {
               const txDate = parseISO(tx.createdAt);
               const classInfo = allClasses.find((cls) => cls.id === tx.classId);
+              const accentColor = classInfo?.colour || "#64748b";
+              const accentRgb = classInfo?.colourRgb || "100, 116, 139";
+              const Icon = classInfo?.icon ? getIconByName(classInfo.icon) : null;
+
               return (
                 <Link
                   key={tx.id}
@@ -156,12 +162,18 @@ export default function TranscriptionsPage() {
                       </p>
                       <div className="flex items-center gap-3 mt-1">
                         {classInfo && (
-                          <>
-                            <p className="text-xs text-muted-foreground font-medium">
-                              {classInfo.code}
-                            </p>
-                            <span className="text-xs text-muted-foreground">·</span>
-                          </>
+                          <Badge
+                            variant="secondary"
+                            className="font-normal px-2 py-0.5 h-auto text-[10px] gap-1 rounded-full"
+                            style={{
+                              backgroundColor: `rgba(${accentRgb}, 0.1)`,
+                              color: accentColor,
+                              border: `1px solid rgba(${accentRgb}, 0.2)`
+                            }}
+                          >
+                            {Icon && <Icon className="h-3 w-3" />}
+                            {classInfo.code}
+                          </Badge>
                         )}
                         <p className="text-xs text-muted-foreground">
                           {format(txDate, "dd MMM yyyy")}

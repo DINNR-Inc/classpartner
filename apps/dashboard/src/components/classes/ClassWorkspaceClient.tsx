@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, BookOpen, GraduationCap, Beaker, Calculator, Globe, Palette, Music, Code, MoreVertical, Archive, Trash2 } from "lucide-react";
 import ClassDashboardPage from "@/components/classes/ClassDashboardPage";
 import { ClassShiftCard } from "@/components/classes/ClassShiftCard";
+import { getIconByName } from "@/components/classes/AppearanceEditor";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -28,8 +29,13 @@ import type {
 } from "@/lib/types/class-dashboard";
 import { startOfWeek, format, formatDistanceToNow } from "date-fns";
 
-// Utility function to get icon for a class based on its code or name
-function getClassIcon(classCode: string, className: string) {
+// Utility function to get icon for a class based on its code, name, or stored icon
+function getClassIcon(classCode: string, className: string, storedIcon?: string) {
+  // If there's a stored icon, use it
+  if (storedIcon) {
+    return getIconByName(storedIcon);
+  }
+
   const code = classCode.toLowerCase();
   const name = className.toLowerCase();
 
@@ -58,8 +64,13 @@ function getClassIcon(classCode: string, className: string) {
   return GraduationCap; // Default icon
 }
 
-// Utility function to get a color based on class ID
-function getAccentColor(classId: string): { color: string; rgb: string } {
+// Utility function to get a color based on class ID or return stored colour
+function getAccentColor(classId: string, storedColour?: string, storedColourRgb?: string): { color: string; rgb: string } {
+  // If the class has a stored colour, use it
+  if (storedColour && storedColourRgb) {
+    return { color: storedColour, rgb: storedColourRgb };
+  }
+
   const colors = [
     { color: '#3b82f6', rgb: '59, 130, 246' },   // blue
     { color: '#10b981', rgb: '16, 185, 129' },   // green
@@ -83,7 +94,7 @@ export default function ClassWorkspaceClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const classIdOrSlug = searchParams?.get("classId");
-  const { classes: activeClasses, archivedClasses, ready, archiveClass, togglePin, pinnedIds, deleteClass } = useClasses();
+  const { classes: activeClasses, archivedClasses, ready, archiveClass, togglePin, pinnedIds, deleteClass, updateClass } = useClasses();
   const { transcriptions } = useDashboardData();
 
   const transcriptionCounts = React.useMemo(() => {
@@ -226,6 +237,9 @@ export default function ClassWorkspaceClient() {
         onTogglePin={togglePin}
         onArchive={archiveClass}
         onDelete={deleteClass}
+        onUpdateAppearance={async (id, colour, colourRgb, icon) => {
+          await updateClass(id, { colour, colourRgb, icon });
+        }}
         restoreBusyId={restoreBusyId}
         restoreError={restoreError}
       />
@@ -271,6 +285,7 @@ type ClassWorkspaceLandingProps = {
   onTogglePin: (id: string) => void;
   onArchive: (id: string, archive: boolean) => Promise<{ success: boolean; error?: string }>;
   onDelete: (id: string) => Promise<{ success: boolean; error?: string }>;
+  onUpdateAppearance: (id: string, colour: string, colourRgb: string, icon: string) => Promise<void>;
   restoreBusyId: string | null;
   restoreError: string | null;
 };
@@ -285,6 +300,7 @@ function ClassWorkspaceLanding({
   onTogglePin,
   onArchive,
   onDelete,
+  onUpdateAppearance,
   restoreBusyId,
   restoreError,
 }: ClassWorkspaceLandingProps) {
@@ -334,8 +350,8 @@ function ClassWorkspaceLanding({
             {pinnedClasses.map((cls) => {
               const transcriptCount = transcriptionCounts[cls.id] ?? 0;
               const lastActivity = lastActivityDates[cls.id];
-              const { color: accentColor, rgb: accentRgb } = getAccentColor(cls.id);
-              const Icon = getClassIcon(cls.code, cls.name);
+              const { color: accentColor, rgb: accentRgb } = getAccentColor(cls.id, cls.colour, cls.colourRgb);
+              const Icon = getClassIcon(cls.code, cls.name, cls.icon);
               const isPinned = pinnedIds.includes(cls.id);
 
               return (
@@ -351,6 +367,7 @@ function ClassWorkspaceLanding({
                   onTogglePin={onTogglePin}
                   onArchive={onArchive}
                   onDelete={onDelete}
+                  onUpdateAppearance={onUpdateAppearance}
                 />
               );
             })}
@@ -373,8 +390,8 @@ function ClassWorkspaceLanding({
             {unpinnedClasses.map((cls) => {
               const transcriptCount = transcriptionCounts[cls.id] ?? 0;
               const lastActivity = lastActivityDates[cls.id];
-              const { color: accentColor, rgb: accentRgb } = getAccentColor(cls.id);
-              const Icon = getClassIcon(cls.code, cls.name);
+              const { color: accentColor, rgb: accentRgb } = getAccentColor(cls.id, cls.colour, cls.colourRgb);
+              const Icon = getClassIcon(cls.code, cls.name, cls.icon);
               const isPinned = pinnedIds.includes(cls.id);
 
               return (
@@ -390,6 +407,7 @@ function ClassWorkspaceLanding({
                   onTogglePin={onTogglePin}
                   onArchive={onArchive}
                   onDelete={onDelete}
+                  onUpdateAppearance={onUpdateAppearance}
                 />
               );
             })}
@@ -437,7 +455,7 @@ function ClassWorkspaceLanding({
                   const lastActivity = lastActivityDates[cls.id];
                   const restoring = restoreBusyId === cls.id;
                   const { color: accentColor } = getAccentColor(cls.id);
-                  const Icon = getClassIcon(cls.code, cls.name);
+                  const Icon = getClassIcon(cls.code, cls.name, cls.icon);
 
                   return (
                     <div key={`arch-${cls.id}`} className="group relative">

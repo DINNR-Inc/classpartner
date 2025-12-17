@@ -4,7 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { useClasses } from "@/lib/classes/provider";
 import { useDashboardData } from "@/lib/dashboard/provider";
-import { BookOpen, Plus } from "lucide-react";
+import { BookOpen, Plus, GraduationCap } from "lucide-react";
+import { getIconByName } from "@/components/classes/AppearanceEditor";
 
 export default function ClassesOverviewCard({ className = "" }: { className?: string }) {
   const { ready, classes } = useClasses();
@@ -75,6 +76,10 @@ export default function ClassesOverviewCard({ className = "" }: { className?: st
           <div className="divide-y divide-border/50">
             {classes.map((c) => {
               const transcriptCount = counts[c.id] ?? c.transcriptions ?? 0;
+              const accentColor = c.colour || "#3b82f6";
+              const accentRgb = c.colourRgb || "59, 130, 246";
+              const Icon = c.icon ? getIconByName(c.icon) : GraduationCap;
+
               return (
                 <Link
                   key={c.id}
@@ -83,10 +88,16 @@ export default function ClassesOverviewCard({ className = "" }: { className?: st
                 >
                   {/* Class Name */}
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex-shrink-0 h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                      <BookOpen className="h-4 w-4 text-primary" />
+                    <div
+                      className="flex-shrink-0 h-8 w-8 rounded-lg flex items-center justify-center transition-colors"
+                      style={{
+                        backgroundColor: `rgba(${accentRgb}, 0.1)`,
+                        color: accentColor
+                      }}
+                    >
+                      <Icon className="h-4 w-4" />
                     </div>
-                    <span className="text-sm font-medium truncate group-hover:text-primary transition-colors">
+                    <span className="text-sm font-medium truncate transition-colors group-hover:text-foreground">
                       {c.name}
                     </span>
                   </div>

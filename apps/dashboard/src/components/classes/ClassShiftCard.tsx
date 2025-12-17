@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Pin, Archive, Trash2, ArrowRight, type LucideIcon } from "lucide-react";
+import { Pin, Archive, Trash2, ArrowRight, Palette, type LucideIcon } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
 import type { ClassItem } from "@/lib/classes/provider";
 import { cn } from "@/lib/utils";
+import { AppearanceEditor } from "./AppearanceEditor";
 
 interface ClassShiftCardProps {
   classItem: ClassItem;
@@ -20,6 +21,7 @@ interface ClassShiftCardProps {
   onTogglePin: (id: string) => void;
   onArchive: (id: string, archive: boolean) => Promise<{ success: boolean; error?: string }>;
   onDelete: (id: string) => Promise<{ success: boolean; error?: string }>;
+  onUpdateAppearance?: (id: string, color: string, rgb: string, icon: string) => void;
 }
 
 export function ClassShiftCard({
@@ -33,10 +35,12 @@ export function ClassShiftCard({
   onTogglePin,
   onArchive,
   onDelete,
+  onUpdateAppearance,
 }: ClassShiftCardProps) {
   const router = useRouter();
   const [archiveDialogOpen, setArchiveDialogOpen] = React.useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
+  const [appearanceEditorOpen, setAppearanceEditorOpen] = React.useState(false);
 
   const handleOpenClass = () => {
     router.push(`/classes/workspace?classId=${classItem.id}`);
@@ -58,151 +62,172 @@ export function ClassShiftCard({
 
   return (
     <>
+      {/* Main Card Container */}
       <div
         className={cn(
-          "group relative w-full overflow-hidden rounded-2xl",
-          "transition-all duration-300 ease-in-out hover:shadow-2xl hover:-translate-y-2",
-          "h-[200px]"
+          "group relative w-full overflow-hidden rounded-2xl cursor-pointer",
+          "transition-all duration-300 ease-in-out hover:shadow-2xl hover:-translate-y-1",
+          "h-[200px]",
+          "bg-zinc-100 dark:bg-zinc-900",
+          "border border-zinc-200/80 dark:border-zinc-800/80"
         )}
-        style={{
-          background: `linear-gradient(to bottom,
-            rgba(${accentRgb}, 0.75) 0%,
-            rgba(${accentRgb}, 0.65) 50%,
-            rgba(${accentRgb}, 0.55) 100%)`,
-          boxShadow: `0 8px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08)`,
-          isolation: "isolate",
-        }}
+        onClick={handleOpenClass}
       >
+        {/* Layer 1: Organic Flame Gradient - Idle state (bottom-right, straighter edge) */}
+        <div
+          className="absolute inset-0 pointer-events-none transition-opacity duration-500 ease-out group-hover:opacity-0"
+          style={{
+            background: `
+              linear-gradient(135deg, transparent 40%, rgba(${accentRgb}, 0.15) 60%, rgba(${accentRgb}, 0.4) 80%, rgba(${accentRgb}, 0.55) 100%),
+              radial-gradient(ellipse 100% 120% at 100% 100%, rgba(${accentRgb}, 0.5) 0%, transparent 50%),
+              radial-gradient(ellipse 80% 100% at 85% 90%, rgba(${accentRgb}, 0.35) 0%, transparent 45%),
+              radial-gradient(ellipse 60% 80% at 95% 70%, rgba(${accentRgb}, 0.25) 0%, transparent 50%)
+            `,
+          }}
+        />
+
+        {/* Layer 2: Smooth Centered Gradient - Hover state */}
+        <div
+          className="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100"
+          style={{
+            background: `
+              radial-gradient(ellipse 160% 140% at 50% 50%, 
+                rgba(${accentRgb}, 0.45) 0%, 
+                rgba(${accentRgb}, 0.3) 25%,
+                rgba(${accentRgb}, 0.15) 45%,
+                transparent 70%)
+            `,
+          }}
+        />
+
+        {/* Layer 3: Frosted glass blur overlay */}
+        <div
+          className="absolute inset-0 pointer-events-none backdrop-blur-[20px]"
+        />
 
         {/* Content Container */}
-        <div className="relative flex h-full flex-col justify-between p-4 text-card-foreground">
-          {/* Top Section: Icon and Code (aligned horizontally on hover) */}
-          <div className="flex items-center gap-2.5">
-            {/* Icon - shifts left on hover */}
+        <div className="relative z-10 flex h-full flex-col p-5">
+          {/* Top Section: Icon + Action Buttons */}
+          <div className="flex items-start justify-between">
+            {/* Icon */}
             <div
-              className="flex h-8 w-8 items-center justify-center rounded-full shrink-0 transition-all duration-500 ease-in-out group-hover:-translate-x-2"
+              className="flex h-14 w-14 items-center justify-center rounded-2xl shrink-0 transition-all duration-300"
               style={{
-                backgroundColor: `rgba(255, 255, 255, 0.3)`,
-                border: `2px solid rgba(255, 255, 255, 0.5)`,
+                backgroundColor: `rgba(${accentRgb}, 0.12)`,
+                border: `1px solid rgba(${accentRgb}, 0.2)`,
               }}
             >
-              <Icon className="h-4 w-4 text-white" />
+              <Icon className="h-6 w-6" style={{ color: accentColor }} />
             </div>
 
-            {/* Class Code - slides in from right on hover */}
-            <div className="overflow-hidden">
-              <h3
-                className="text-xl font-bold text-white opacity-0 translate-x-4 transition-all duration-500 ease-in-out group-hover:opacity-100 group-hover:translate-x-0"
+            {/* Action Buttons - Top Right */}
+            <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-lg hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60 transition-colors"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setAppearanceEditorOpen(true);
+                }}
+                title="Edit appearance"
               >
-                {classItem.code}
-              </h3>
+                <Palette className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-lg hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60 transition-colors"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onTogglePin(classItem.id);
+                }}
+                title={isPinned ? "Unpin" : "Pin"}
+              >
+                <Pin
+                  className="h-4 w-4 text-zinc-500 dark:text-zinc-400"
+                  style={{ fill: isPinned ? 'currentColor' : 'none' }}
+                />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-lg hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60 transition-colors"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setArchiveDialogOpen(true);
+                }}
+                title="Archive"
+              >
+                <Archive className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-lg hover:bg-destructive/15 transition-colors"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setDeleteDialogOpen(true);
+                }}
+                title="Delete"
+              >
+                <Trash2 className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+              </Button>
             </div>
           </div>
 
-          {/* Middle Section: Details (slides up on hover) */}
-          <div className="space-y-1.5 transition-transform duration-500 ease-in-out group-hover:-translate-y-12 -translate-y-1">
-            <div>
+          {/* Spacer */}
+          <div className="flex-1" />
+
+          {/* Bottom Section: Text Content + Arrow */}
+          <div className="flex items-end justify-between">
+            {/* Text Content */}
+            <div className="space-y-1">
               <h3
-                className="text-xl font-bold text-white group-hover:opacity-0 transition-opacity duration-300"
+                className="text-2xl font-semibold tracking-tight"
+                style={{
+                  fontFamily: '"Work Sans", sans-serif',
+                  color: accentColor
+                }}
               >
                 {classItem.code}
               </h3>
-              <p className="text-sm text-white/80 line-clamp-1">{classItem.name}</p>
-            </div>
-            <div>
-              <p className="text-xs text-white/70 leading-relaxed">
+              <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300 line-clamp-1">
+                {classItem.name}
+              </p>
+              <p className="text-xs uppercase tracking-widest pt-0.5 font-medium text-zinc-500 dark:text-zinc-500">
                 {transcriptCount} {transcriptCount === 1 ? "session" : "sessions"}
-                {lastActivity && ` • ${formatDistanceToNow(new Date(lastActivity), { addSuffix: true })}`}
+                {lastActivity && ` · ${formatDistanceToNow(new Date(lastActivity), { addSuffix: true })}`}
               </p>
             </div>
-          </div>
 
-          {/* Bottom Section: Frosted Glass Bar (revealed on hover) */}
-          <div className="absolute -bottom-20 left-0 right-0 opacity-0 transition-all duration-500 ease-in-out group-hover:bottom-0 group-hover:opacity-100">
+            {/* Arrow Button - Bottom Right (animated on hover) */}
             <div
-              className="relative h-[60px] overflow-hidden rounded-b-2xl backdrop-blur-xl"
-              style={{
-                background: `linear-gradient(to bottom, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.1) 100%)`,
-                boxShadow: `0 -1px 0 rgba(255, 255, 255, 0.2) inset, 0 8px 24px rgba(0, 0, 0, 0.2)`,
-              }}
+              className="translate-x-4 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 transition-all duration-300 ease-out"
             >
-              <div
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background: `linear-gradient(120deg, rgba(255,255,255,0.1), transparent, rgba(255,255,255,0.05))`,
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 rounded-xl transition-all duration-200 hover:scale-110"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenClass();
                 }}
-              />
-              <div
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background: "radial-gradient(circle at 20% 20%, rgba(255,255,255,0.12), transparent 32%), radial-gradient(circle at 78% 0%, rgba(255,255,255,0.08), transparent 28%)",
-                }}
-              />
-
-              <div className="relative z-10 flex h-full items-center justify-between gap-2 px-4">
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 rounded-full hover:bg-white/10 transition-all duration-200"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      onTogglePin(classItem.id);
-                    }}
-                    title={isPinned ? "Unpin" : "Pin"}
-                  >
-                    <Pin
-                      className="h-3.5 w-3.5 text-white transition-all duration-200"
-                      style={{
-                        fill: isPinned ? 'white' : 'none',
-                        color: 'white'
-                      }}
-                    />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 rounded-full hover:bg-white/10 transition-all duration-200"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setArchiveDialogOpen(true);
-                    }}
-                    title="Archive"
-                  >
-                    <Archive className="h-3.5 w-3.5 text-white transition-all duration-200" style={{ color: 'white' }} />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 rounded-full hover:bg-destructive/20 hover:text-white transition-all duration-200"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setDeleteDialogOpen(true);
-                    }}
-                    title="Delete"
-                  >
-                    <Trash2 className="h-3.5 w-3.5 text-white transition-all duration-200" style={{ color: 'white' }} />
-                  </Button>
-                </div>
-
-                <Button
-                  size="default"
-                  className="shadow-md font-semibold text-sm h-9 px-4"
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                    color: '#000',
-                  }}
-                  onClick={handleOpenClass}
-                >
-                  Open <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-                </Button>
-              </div>
+              >
+                <ArrowRight className="h-5 w-5" style={{ color: accentColor }} />
+              </Button>
             </div>
           </div>
         </div>
+
+        {/* Hover Overlay - Subtle effect on hover */}
+        <div
+          className="absolute inset-0 bg-black/0 group-hover:bg-black/[0.02] dark:group-hover:bg-white/[0.02] transition-colors duration-300 pointer-events-none"
+        />
       </div>
 
       {/* Archive Dialog */}
@@ -236,6 +261,20 @@ export function ClassShiftCard({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Appearance Editor */}
+      <AppearanceEditor
+        isOpen={appearanceEditorOpen}
+        onClose={() => setAppearanceEditorOpen(false)}
+        onSave={(color, rgb, iconName) => {
+          onUpdateAppearance?.(classItem.id, color, rgb, iconName);
+        }}
+        classCode={classItem.code}
+        className={classItem.name}
+        currentColor={accentColor}
+        currentRgb={accentRgb}
+        currentIcon={classItem.icon || "GraduationCap"}
+      />
     </>
   );
 }
