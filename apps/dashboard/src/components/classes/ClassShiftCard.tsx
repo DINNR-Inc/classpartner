@@ -62,34 +62,37 @@ export function ClassShiftCard({
         className={cn(
           "group relative w-full overflow-hidden rounded-2xl",
           "transition-all duration-300 ease-in-out hover:shadow-2xl hover:-translate-y-2",
-          "h-[240px]"
+          "h-[200px]"
         )}
         style={{
-          background: `linear-gradient(to bottom, rgba(${accentRgb}, 0.5) 0%, rgba(${accentRgb}, 0.4) 60%, rgba(${accentRgb}, 0.25) 100%)`,
-          boxShadow: `0 14px 32px rgba(${accentRgb}, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08)`,
+          background: `linear-gradient(to bottom,
+            rgba(${accentRgb}, 0.75) 0%,
+            rgba(${accentRgb}, 0.65) 50%,
+            rgba(${accentRgb}, 0.55) 100%)`,
+          boxShadow: `0 8px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08)`,
           isolation: "isolate",
         }}
       >
 
         {/* Content Container */}
-        <div className="relative flex h-full flex-col justify-between p-5 text-card-foreground">
+        <div className="relative flex h-full flex-col justify-between p-4 text-card-foreground">
           {/* Top Section: Icon and Code (aligned horizontally on hover) */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             {/* Icon - shifts left on hover */}
             <div
-              className="flex h-10 w-10 items-center justify-center rounded-full shrink-0 transition-all duration-500 ease-in-out group-hover:-translate-x-2"
+              className="flex h-8 w-8 items-center justify-center rounded-full shrink-0 transition-all duration-500 ease-in-out group-hover:-translate-x-2"
               style={{
                 backgroundColor: `rgba(255, 255, 255, 0.3)`,
                 border: `2px solid rgba(255, 255, 255, 0.5)`,
               }}
             >
-              <Icon className="h-5 w-5 text-white" />
+              <Icon className="h-4 w-4 text-white" />
             </div>
 
             {/* Class Code - slides in from right on hover */}
             <div className="overflow-hidden">
               <h3
-                className="text-2xl font-bold text-white opacity-0 translate-x-4 transition-all duration-500 ease-in-out group-hover:opacity-100 group-hover:translate-x-0"
+                className="text-xl font-bold text-white opacity-0 translate-x-4 transition-all duration-500 ease-in-out group-hover:opacity-100 group-hover:translate-x-0"
               >
                 {classItem.code}
               </h3>
@@ -97,52 +100,51 @@ export function ClassShiftCard({
           </div>
 
           {/* Middle Section: Details (slides up on hover) */}
-          <div className="space-y-2 transition-transform duration-500 ease-in-out group-hover:-translate-y-16 -translate-y-2">
+          <div className="space-y-1.5 transition-transform duration-500 ease-in-out group-hover:-translate-y-12 -translate-y-1">
             <div>
               <h3
-                className="text-2xl font-bold text-white group-hover:opacity-0 transition-opacity duration-300"
+                className="text-xl font-bold text-white group-hover:opacity-0 transition-opacity duration-300"
               >
                 {classItem.code}
               </h3>
               <p className="text-sm text-white/80 line-clamp-1">{classItem.name}</p>
             </div>
             <div>
-              <p className="text-sm text-white/70 leading-relaxed">
+              <p className="text-xs text-white/70 leading-relaxed">
                 {transcriptCount} {transcriptCount === 1 ? "session" : "sessions"}
                 {lastActivity && ` • ${formatDistanceToNow(new Date(lastActivity), { addSuffix: true })}`}
               </p>
             </div>
           </div>
 
-          {/* Bottom Section: Dark Box (revealed on hover) */}
+          {/* Bottom Section: Frosted Glass Bar (revealed on hover) */}
           <div className="absolute -bottom-20 left-0 right-0 opacity-0 transition-all duration-500 ease-in-out group-hover:bottom-0 group-hover:opacity-100">
             <div
-              className="relative h-[70px] overflow-hidden rounded-b-2xl border border-white/10 bg-black/55 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_18px_40px_rgba(0,0,0,0.45)]"
+              className="relative h-[60px] overflow-hidden rounded-b-2xl backdrop-blur-xl"
               style={{
-                background: "linear-gradient(145deg, rgba(10,10,12,0.85), rgba(10,10,12,0.65))",
-                boxShadow: `0 24px 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(${accentRgb}, 0.14)`,
+                background: `linear-gradient(to bottom, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.1) 100%)`,
+                boxShadow: `0 -1px 0 rgba(255, 255, 255, 0.2) inset, 0 8px 24px rgba(0, 0, 0, 0.2)`,
               }}
             >
               <div
-                className="pointer-events-none absolute inset-0 opacity-90"
+                className="pointer-events-none absolute inset-0"
                 style={{
-                  background: `linear-gradient(120deg, rgba(${accentRgb}, 0.12), rgba(255,255,255,0.08), rgba(${accentRgb}, 0.08))`,
+                  background: `linear-gradient(120deg, rgba(255,255,255,0.1), transparent, rgba(255,255,255,0.05))`,
                 }}
               />
               <div
                 className="pointer-events-none absolute inset-0"
                 style={{
-                  background: "radial-gradient(circle at 20% 20%, rgba(255,255,255,0.12), transparent 32%), radial-gradient(circle at 78% 0%, rgba(255,255,255,0.08), transparent 28%), radial-gradient(circle at 50% 110%, rgba(255,255,255,0.06), transparent 35%)",
+                  background: "radial-gradient(circle at 20% 20%, rgba(255,255,255,0.12), transparent 32%), radial-gradient(circle at 78% 0%, rgba(255,255,255,0.08), transparent 28%)",
                 }}
               />
-              <div className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/45 to-transparent" />
 
-              <div className="relative z-10 flex h-full items-center justify-between gap-2 px-5">
-                <div className="flex items-center gap-2">
+              <div className="relative z-10 flex h-full items-center justify-between gap-2 px-4">
+                <div className="flex items-center gap-1.5">
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-10 w-10 rounded-full hover:bg-white/10 transition-all duration-200"
+                    className="h-8 w-8 rounded-full hover:bg-white/10 transition-all duration-200"
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -151,7 +153,7 @@ export function ClassShiftCard({
                     title={isPinned ? "Unpin" : "Pin"}
                   >
                     <Pin
-                      className="h-4 w-4 text-white transition-all duration-200"
+                      className="h-3.5 w-3.5 text-white transition-all duration-200"
                       style={{
                         fill: isPinned ? 'white' : 'none',
                         color: 'white'
@@ -161,7 +163,7 @@ export function ClassShiftCard({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-10 w-10 rounded-full hover:bg-white/10 transition-all duration-200"
+                    className="h-8 w-8 rounded-full hover:bg-white/10 transition-all duration-200"
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -169,12 +171,12 @@ export function ClassShiftCard({
                     }}
                     title="Archive"
                   >
-                    <Archive className="h-4 w-4 text-white transition-all duration-200" style={{ color: 'white' }} />
+                    <Archive className="h-3.5 w-3.5 text-white transition-all duration-200" style={{ color: 'white' }} />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-10 w-10 rounded-full hover:bg-destructive/20 hover:text-white transition-all duration-200"
+                    className="h-8 w-8 rounded-full hover:bg-destructive/20 hover:text-white transition-all duration-200"
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -182,20 +184,20 @@ export function ClassShiftCard({
                     }}
                     title="Delete"
                   >
-                    <Trash2 className="h-4 w-4 text-white transition-all duration-200" style={{ color: 'white' }} />
+                    <Trash2 className="h-3.5 w-3.5 text-white transition-all duration-200" style={{ color: 'white' }} />
                   </Button>
                 </div>
 
                 <Button
-                  size="lg"
-                  className="shadow-md font-semibold"
+                  size="default"
+                  className="shadow-md font-semibold text-sm h-9 px-4"
                   style={{
                     backgroundColor: 'rgba(255, 255, 255, 0.95)',
                     color: '#000',
                   }}
                   onClick={handleOpenClass}
                 >
-                  Open <ArrowRight className="ml-2 h-4 w-4" />
+                  Open <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                 </Button>
               </div>
             </div>
