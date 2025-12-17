@@ -55,7 +55,7 @@ export function ClassOverviewPanel({ stats, recentSessions, pinnedNotes, allNote
             </div>
 
             <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-                <Card className="border-2 border-border shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)] gap-0">
+                <Card className="border border-border/50 bg-card/75 dark:bg-card/40 backdrop-blur-md shadow-sm gap-0">
                     <CardHeader className="border-b border-border pb-0">
                         <CardTitle className="text-2xl font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>Recent sessions</CardTitle>
                         <CardDescription className="text-sm mt-0.5">Latest captures for this class</CardDescription>
@@ -99,7 +99,7 @@ export function ClassOverviewPanel({ stats, recentSessions, pinnedNotes, allNote
                 </Card>
 
                 <div className="grid gap-6">
-                    <Card className="border-2 border-border shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)]">
+                    <Card className="border border-border/50 bg-card/75 dark:bg-card/40 backdrop-blur-md shadow-sm">
                         <CardHeader className="pb-4">
                             <CardTitle className="text-2xl font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>Pinned notes</CardTitle>
                             <CardDescription className="text-sm mt-0.5">
@@ -128,7 +128,7 @@ export function ClassOverviewPanel({ stats, recentSessions, pinnedNotes, allNote
                         </CardContent>
                     </Card>
 
-                    <Card className="border-2 border-border shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)]">
+                    <Card className="border border-border/50 bg-card/75 dark:bg-card/40 backdrop-blur-md shadow-sm">
                         <CardHeader className="pb-4">
                             <CardTitle className="text-2xl font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>Class details</CardTitle>
                             <CardDescription className="text-sm mt-0.5">Meta information and quick links</CardDescription>
@@ -165,7 +165,7 @@ export function ClassOverviewPanel({ stats, recentSessions, pinnedNotes, allNote
                 </div>
             </div>
 
-            <Card className="border-2 border-border shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)]">
+            <Card className="border border-border/50 bg-card/75 dark:bg-card/40 backdrop-blur-md shadow-sm">
                 <CardHeader className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between pb-4">
                     <div>
                         <CardTitle className="text-2xl font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>Transcription activity</CardTitle>

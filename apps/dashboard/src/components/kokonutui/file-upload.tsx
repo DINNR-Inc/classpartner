@@ -364,13 +364,13 @@ export default function FileUpload({
             role="complementary"
             aria-label="File upload"
         >
-            <div className="group relative w-full rounded-xl bg-card ring-1 ring-border p-0.5">
+            <div className="group relative w-full rounded-xl bg-card/75 dark:bg-card/40 backdrop-blur-md ring-1 ring-border/50 p-0.5">
                 <div className="absolute inset-x-0 -top-px h-px w-full bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
 
                 <div className="relative w-full rounded-[10px] bg-muted/30 p-1.5">
                     <div
                         className={cn(
-                            "relative mx-auto w-full overflow-hidden rounded-lg border border-border bg-background",
+                            "relative mx-auto w-full overflow-hidden rounded-lg border border-border/50 bg-background/75 dark:bg-background/40",
                             error ? "border-red-500/50" : ""
                         )}
                     >

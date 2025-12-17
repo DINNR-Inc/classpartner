@@ -138,7 +138,7 @@ export function ContextPanel({ classId, canEdit, initialInstructions = "", onSav
                         value={instructions}
                         onChange={(e) => setInstructions(e.target.value)}
                         disabled={!canEdit}
-                        className="min-h-[120px] rounded-xl resize-none text-sm leading-relaxed bg-card border-border"
+                        className="min-h-[120px] rounded-xl resize-none text-sm leading-relaxed bg-card/75 dark:bg-card/40 backdrop-blur-sm border-border/50"
                     />
 
                     <div className="flex items-center justify-between">
@@ -232,7 +232,7 @@ export function ContextPanel({ classId, canEdit, initialInstructions = "", onSav
                             </p>
                         </div>
                     ) : files.length > 0 ? (
-                        <div className="rounded-xl border-2 border-border bg-card overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)]">
+                        <div className="rounded-xl border border-border/50 bg-card/75 dark:bg-card/40 backdrop-blur-md overflow-hidden shadow-sm">
                             <div className="divide-y divide-border/50">
                                 {files.map((file) => (
                                     <div

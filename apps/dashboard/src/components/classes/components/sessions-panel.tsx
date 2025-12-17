@@ -152,7 +152,7 @@ export function SessionsPanel({
                 </div>
             ) : null}
 
-            <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+            <div className="overflow-hidden rounded-xl border border-border/50 bg-card/75 dark:bg-card/40 backdrop-blur-md shadow-sm">
                 <table className="w-full min-w-[680px] text-sm">
                     <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
                         <tr>

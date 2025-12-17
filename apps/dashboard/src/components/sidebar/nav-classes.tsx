@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { BookOpen, ChevronRight, MoreHorizontal, Pin, PinOff, Plus } from "lucide-react";
+import { BookOpen, ChevronRight, MoreHorizontal, Pin, Plus } from "lucide-react";
 import Link from "next/link";
 import { useClasses } from "@/lib/classes/provider";
+import { getIconByName } from "@/components/classes/AppearanceEditor";
 import { useDashboardData } from "@/lib/dashboard/provider";
 import {
   SidebarGroup,
@@ -46,7 +47,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 
 function slugify(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -155,13 +155,15 @@ export function NavClasses() {
           ) : (
             pinned.map((cls) => {
               const href = `/classes/workspace?classId=${cls.id}`;
+              const Icon = cls.icon ? getIconByName(cls.icon) : BookOpen;
+
               return (
                 <SidebarMenuItem key={`p-${cls.id}`}>
-                  <SidebarMenuButton asChild tooltip={`${cls.code} — ${cls.name}`}>
+                  <SidebarMenuButton asChild tooltip={cls.name}>
                     <Link href={href} className="flex items-center gap-2">
-                      <Pin className="h-4 w-4" />
+                      {Icon && <Icon className="h-4 w-4" style={{ color: cls.colour }} />}
                       <span className="flex-1 truncate">
-                        {cls.code} — {cls.name}
+                        {cls.name}
                       </span>
                       <span className="text-xs text-muted-foreground">{transcriptionCounts[cls.id] ?? 0}</span>
                     </Link>
@@ -252,122 +254,64 @@ export function NavClasses() {
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   <SidebarMenuSub>
-                    {/* Pinned inside Classes */}
-                    {pinned.length > 0 && (
-                      <>
-                        <div className="px-2 pt-1 text-xs text-muted-foreground">Pinned</div>
-                        {pinned.map((cls) => (
-                          <SidebarMenuSubItem key={`subp-${cls.id}`}>
-                            <div className="flex items-center gap-1">
-                              <SidebarMenuSubButton asChild className="flex-1">
-                                <Link
-                                  href={`/classes/workspace?classId=${cls.id}`}
-                                  className="flex items-center gap-2"
+
+                    {unpinned.map((cls) => {
+                      const Icon = cls.icon ? getIconByName(cls.icon) : BookOpen;
+                      return (
+                        <SidebarMenuSubItem key={cls.id}>
+                          <div className="flex items-center gap-1">
+                            <SidebarMenuSubButton asChild className="flex-1">
+                              <Link
+                                href={`/classes/workspace?classId=${cls.id}`}
+                                className="flex items-center gap-2"
+                              >
+                                {Icon && <Icon className="h-4 w-4" style={{ color: cls.colour }} />}
+                                <span className="truncate">
+                                  {cls.name}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  {transcriptionCounts[cls.id] ?? 0}
+                                </span>
+                              </Link>
+                            </SidebarMenuSubButton>
+
+                            {/* 3-dot menu */}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 shrink-0"
+                                  aria-label={`Options for ${cls.code}`}
+                                  onClick={(e) => e.stopPropagation()}
                                 >
-                                  <span className="truncate">
-                                    {cls.code} — {cls.name}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {transcriptionCounts[cls.id] ?? 0}
-                                  </span>
-                                </Link>
-                              </SidebarMenuSubButton>
-
-                              {/* 3-dot menu */}
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-7 w-7 shrink-0"
-                                    aria-label={`Options for ${cls.code}`}
-                                    onClick={(e) => e.stopPropagation()}
-                                  >
-                                    <MoreHorizontal className="h-4 w-4" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" sideOffset={4}>
-                                  <DropdownMenuItem onClick={() => togglePin(cls.id)}>
-                                    <PinOff className="mr-2 h-4 w-4" />
-                                    Unpin
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem onClick={() => startRename(cls.id)}>
-                                    Rename
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    className="text-red-600 focus:text-red-600"
-                                    onClick={() => {
-                                      setDeleteId(cls.id);
-                                      setDeleteOpen(true);
-                                    }}
-                                  >
-                                    Delete
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </div>
-                          </SidebarMenuSubItem>
-                        ))}
-                        <Separator className="my-2" />
-                      </>
-                    )}
-
-                    {/* All classes (unpinned) */}
-                    <div className="px-2 pt-1 text-xs text-muted-foreground">All classes</div>
-                    {unpinned.map((cls) => (
-                      <SidebarMenuSubItem key={cls.id}>
-                        <div className="flex items-center gap-1">
-                          <SidebarMenuSubButton asChild className="flex-1">
-                            <Link
-                              href={`/classes/workspace?classId=${cls.id}`}
-                              className="flex items-center gap-2"
-                            >
-                              <span className="truncate">
-                                {cls.code} — {cls.name}
-                              </span>
-                              <span className="text-xs text-muted-foreground">
-                                {transcriptionCounts[cls.id] ?? 0}
-                              </span>
-                            </Link>
-                          </SidebarMenuSubButton>
-
-                          {/* 3-dot menu */}
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 shrink-0"
-                                aria-label={`Options for ${cls.code}`}
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" sideOffset={4}>
-                              <DropdownMenuItem onClick={() => togglePin(cls.id)}>
-                                <Pin className="mr-2 h-4 w-4" />
-                                Pin to sidebar
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem onClick={() => startRename(cls.id)}>
-                                Rename
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                className="text-red-600 focus:text-red-600"
-                                onClick={() => {
-                                  setDeleteId(cls.id);
-                                  setDeleteOpen(true);
-                                }}
-                              >
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </SidebarMenuSubItem>
-                    ))}
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" sideOffset={4}>
+                                <DropdownMenuItem onClick={() => togglePin(cls.id)}>
+                                  <Pin className="mr-2 h-4 w-4" />
+                                  Pin to sidebar
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => startRename(cls.id)}>
+                                  Rename
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  className="text-red-600 focus:text-red-600"
+                                  onClick={() => {
+                                    setDeleteId(cls.id);
+                                    setDeleteOpen(true);
+                                  }}
+                                >
+                                  Delete
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </SidebarMenuSubItem>
+                      );
+                    })}
                   </SidebarMenuSub>
                 </CollapsibleContent>
               </SidebarMenuItem>

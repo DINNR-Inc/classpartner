@@ -142,7 +142,7 @@ function NoteSection({ title, notes, emptyMessage, onTogglePin }: { title: strin
             {notes.length === 0 ? (
                 <EmptyState message={emptyMessage} />
             ) : (
-                <div className="overflow-hidden rounded-xl border-2 border-border bg-card shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)]">
+                <div className="overflow-hidden rounded-xl border border-border/50 bg-card/75 dark:bg-card/40 backdrop-blur-md shadow-sm">
                     <div className="divide-y divide-border/50">
                         {notes.map((note) => (
                             <div key={note.id} className="flex items-center justify-between px-6 py-4 hover:bg-muted/30 transition-colors group">
