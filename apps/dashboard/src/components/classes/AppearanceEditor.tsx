@@ -34,17 +34,6 @@ const COLOR_OPTIONS = [
     { name: "Slate", color: "#64748B", rgb: "100, 116, 139" },
 ];
 
-// Helper to convert hex color to RGB string
-function hexToRgb(hex: string): string {
-    try {
-        const color = Color(hex);
-        const rgb = color.rgb().array();
-        return `${Math.round(rgb[0])}, ${Math.round(rgb[1])}, ${Math.round(rgb[2])}`;
-    } catch {
-        return "59, 130, 246"; // Default to Sapphire
-    }
-}
-
 // Icon options organized by category
 const ICON_OPTIONS: { name: string; icon: LucideIcon; category: string }[] = [
     // School
