@@ -99,11 +99,51 @@ export function NavClasses() {
         ? crypto.randomUUID()
         : String(Date.now());
 
+    // Generate default color based on class ID for consistency
+    const colors = [
+      { color: '#3B82F6', rgb: '59, 130, 246' },   // blue
+      { color: '#10B981', rgb: '16, 185, 129' },   // green
+      { color: '#F59E0B', rgb: '245, 158, 11' },   // amber
+      { color: '#EF4444', rgb: '239, 68, 68' },    // red
+      { color: '#8B5CF6', rgb: '139, 92, 246' },   // violet
+      { color: '#EC4899', rgb: '236, 72, 153' },   // pink
+      { color: '#06B6D4', rgb: '6, 182, 212' },    // cyan
+    ];
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) {
+      hash = id.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const defaultColor = colors[Math.abs(hash) % colors.length] ?? colors[0];
+
+    // Determine default icon based on class code/name
+    let defaultIcon = "GraduationCap";
+    const classCode = c.toLowerCase();
+    const className = n.toLowerCase();
+
+    if (classCode.includes('sci') || className.includes('science') || classCode.includes('bio') || classCode.includes('chem') || classCode.includes('phys')) {
+      defaultIcon = "Beaker";
+    } else if (classCode.includes('math') || classCode.includes('calc') || classCode.includes('alg') || className.includes('math')) {
+      defaultIcon = "Calculator";
+    } else if (classCode.includes('geo') || classCode.includes('hist') || className.includes('geography') || className.includes('history')) {
+      defaultIcon = "Globe";
+    } else if (classCode.includes('art') || className.includes('art') || className.includes('design')) {
+      defaultIcon = "Palette";
+    } else if (classCode.includes('music') || className.includes('music')) {
+      defaultIcon = "Music";
+    } else if (classCode.includes('cs') || classCode.includes('comp') || className.includes('computer') || className.includes('programming')) {
+      defaultIcon = "Code";
+    } else if (className.includes('literature') || className.includes('english') || className.includes('language')) {
+      defaultIcon = "BookOpen";
+    }
+
     addClass({
       id,
       code: c,
       name: n,
       slug: slugify(`${c}-${n}`),
+      colour: defaultColor.color,
+      colourRgb: defaultColor.rgb,
+      icon: defaultIcon,
     });
 
     setCode("");
