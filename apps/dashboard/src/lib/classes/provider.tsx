@@ -117,6 +117,12 @@ export function ClassesProvider({ children, seed = [] }: ClassesProviderProps) {
             }
           }
 
+          // Migrate existing classes without icons/colors
+          const migrated = await migrateClassesWithDefaults(items, bridge);
+          if (migrated.length > 0) {
+            items = migrated;
+          }
+
           if (!cancelled) {
             setAllClasses(items);
           }
@@ -127,8 +133,11 @@ export function ClassesProvider({ children, seed = [] }: ClassesProviderProps) {
           }
         }
       } else {
+        // Migrate localStorage classes without icons/colors
+        const classes = storedClasses ?? seed;
+        const migrated = migrateClassesWithDefaultsSync(classes);
         if (!cancelled) {
-          setAllClasses(storedClasses ?? seed);
+          setAllClasses(migrated);
         }
       }
 
@@ -368,6 +377,126 @@ export function useClasses() {
 
 function slugify(s: string) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+}
+
+// Helper to determine default icon based on class code/name
+function getDefaultIcon(code: string, name: string): string {
+  const classCode = code.toLowerCase();
+  const className = name.toLowerCase();
+
+  if (classCode.includes('sci') || className.includes('science') || classCode.includes('bio') || classCode.includes('chem') || classCode.includes('phys')) {
+    return "Beaker";
+  } else if (classCode.includes('math') || classCode.includes('calc') || classCode.includes('alg') || className.includes('math')) {
+    return "Calculator";
+  } else if (classCode.includes('geo') || classCode.includes('hist') || className.includes('geography') || className.includes('history')) {
+    return "Globe";
+  } else if (classCode.includes('art') || className.includes('art') || className.includes('design')) {
+    return "Palette";
+  } else if (classCode.includes('music') || className.includes('music')) {
+    return "Music";
+  } else if (classCode.includes('cs') || classCode.includes('comp') || className.includes('computer') || className.includes('programming')) {
+    return "Code";
+  } else if (className.includes('literature') || className.includes('english') || className.includes('language')) {
+    return "BookOpen";
+  }
+  return "GraduationCap";
+}
+
+// Helper to generate default color based on ID
+function getDefaultColor(id: string): { color: string; rgb: string } {
+  const colors = [
+    { color: '#3B82F6', rgb: '59, 130, 246' },   // blue
+    { color: '#10B981', rgb: '16, 185, 129' },   // green
+    { color: '#F59E0B', rgb: '245, 158, 11' },   // amber
+    { color: '#EF4444', rgb: '239, 68, 68' },    // red
+    { color: '#8B5CF6', rgb: '139, 92, 246' },   // violet
+    { color: '#EC4899', rgb: '236, 72, 153' },   // pink
+    { color: '#06B6D4', rgb: '6, 182, 212' },    // cyan
+  ];
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = id.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return colors[Math.abs(hash) % colors.length] ?? colors[0];
+}
+
+// Synchronous migration for localStorage classes
+function migrateClassesWithDefaultsSync(classes: ClassItem[]): ClassItem[] {
+  return classes.map(cls => {
+    const needsIcon = !cls.icon;
+    const needsColor = !cls.colour || !cls.colourRgb;
+
+    if (!needsIcon && !needsColor) {
+      return cls;
+    }
+
+    const updates: Partial<ClassItem> = {};
+
+    if (needsIcon) {
+      updates.icon = getDefaultIcon(cls.code, cls.name);
+    }
+
+    if (needsColor) {
+      const defaultColor = getDefaultColor(cls.id);
+      updates.colour = defaultColor.color;
+      updates.colourRgb = defaultColor.rgb;
+    }
+
+    return { ...cls, ...updates };
+  });
+}
+
+// Async migration for SQLite classes with bridge
+async function migrateClassesWithDefaults(
+  classes: ClassItem[],
+  bridge: { saveClass: (payload: Record<string, unknown>) => Promise<{ success: boolean; class?: Record<string, unknown>; error?: string }> }
+): Promise<ClassItem[]> {
+  const needsMigration = classes.filter(
+    cls => !cls.icon || !cls.colour || !cls.colourRgb
+  );
+
+  if (needsMigration.length === 0) {
+    return classes;
+  }
+
+  console.log(`[ClassesProvider] Migrating ${needsMigration.length} classes with default icons/colors...`);
+
+  const migrated = classes.map(cls => {
+    const needsIcon = !cls.icon;
+    const needsColor = !cls.colour || !cls.colourRgb;
+
+    if (!needsIcon && !needsColor) {
+      return cls;
+    }
+
+    const updates: Partial<ClassItem> = {};
+
+    if (needsIcon) {
+      updates.icon = getDefaultIcon(cls.code, cls.name);
+    }
+
+    if (needsColor) {
+      const defaultColor = getDefaultColor(cls.id);
+      updates.colour = defaultColor.color;
+      updates.colourRgb = defaultColor.rgb;
+    }
+
+    return { ...cls, ...updates };
+  });
+
+  // Save migrated classes back to database
+  await Promise.all(
+    migrated
+      .filter(cls => needsMigration.some(m => m.id === cls.id))
+      .map(cls =>
+        bridge.saveClass(classItemToBridgePayload(cls)).catch((error: Error) => {
+          console.error(`[ClassesProvider] Failed to save migrated class ${cls.id}:`, error);
+        })
+      )
+  );
+
+  console.log('[ClassesProvider] Migration complete');
+  return migrated;
 }
 
 function classItemToBridgePayload(item: ClassItem) {

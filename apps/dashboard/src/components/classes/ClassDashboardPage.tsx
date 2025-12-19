@@ -209,8 +209,8 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
 
   return (
     <div className="flex h-full flex-col relative overflow-hidden transition-colors duration-500 -mx-4 -mb-4 -mt-3">
-      {/* Aurora Background */}
-      <div className="absolute inset-0 z-0 pointer-events-none opacity-20 dark:opacity-60 brightness-250 dark:brightness-100">
+      {/* Aurora Background - extends to cover full viewport including sidebar margin changes */}
+      <div className="fixed inset-0 z-0 pointer-events-none opacity-20 dark:opacity-60 brightness-250 dark:brightness-100">
         <Aurora
           colorStops={[detail.classInfo.colour, detail.classInfo.colour, detail.classInfo.colour]}
           speed={0}
@@ -218,7 +218,7 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
       </div>
 
       {/* Diffusion Overlay */}
-      <div className="absolute inset-0 z-0 backdrop-blur-3xl pointer-events-none" />
+      <div className="fixed inset-0 z-0 backdrop-blur-3xl pointer-events-none" />
 
       <div className="relative z-1 flex flex-col h-full">
         {/* Header */}
