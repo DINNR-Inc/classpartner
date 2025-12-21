@@ -2,11 +2,14 @@
 // Transcription lifecycle IPC handlers
 
 const { ipcMain, app } = require('electron');
+const Store = require('electron-store');
 const { services, session } = require('../core/state');
 const { initializeDeepgramService, setupDeepgramEventHandlers } = require('../services/deepgramService');
 const { ensureTranscriptStorage } = require('../services/storageService');
 const { ensureAiPipeline } = require('../services/aiPipelineService');
 const { sendToAll } = require('../utils/messaging');
+
+const store = new Store();
 
 /**
  * Setup transcription IPC handlers
@@ -42,11 +45,37 @@ function setupTranscriptionHandlers() {
       ensureTranscriptStorage();
       ensureAiPipeline();
 
-      // Create session
+      // Create session with classId resolution (fallback to last used class)
       const existingClassId = session.currentSessionMeta?.classId ?? null;
       const existingRecordId = session.currentSessionMeta?.recordId ?? null;
-      const classId = typeof metadata?.classId === 'string' ? metadata.classId : existingClassId;
       const recordId = typeof metadata?.recordId === 'string' ? metadata.recordId : existingRecordId;
+
+      // Resolve classId with fallback strategy
+      let classId = null;
+      let classIdSource = 'none';
+
+      if (typeof metadata?.classId === 'string' && metadata.classId) {
+        // Explicitly provided - use it and save as last used
+        classId = metadata.classId;
+        classIdSource = 'explicit';
+        store.set('lastUsedClassId', classId);
+        console.log(`[MAIN] Using class context: ${classId} (explicitly provided)`);
+      } else if (existingClassId) {
+        // Use existing session classId
+        classId = existingClassId;
+        classIdSource = 'existing-session';
+        console.log(`[MAIN] Using class context: ${classId} (from current session)`);
+      } else {
+        // Fallback to last used classId from store
+        const lastUsedClassId = store.get('lastUsedClassId');
+        if (lastUsedClassId) {
+          classId = lastUsedClassId;
+          classIdSource = 'fallback';
+          console.log(`[MAIN] Using class context: ${classId} (from last session)`);
+        } else {
+          console.log('[MAIN] No class context available (generic mode)');
+        }
+      }
 
       session.currentSessionId = 'session_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
       session.currentSessionMeta = {
