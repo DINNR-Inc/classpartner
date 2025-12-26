@@ -99,9 +99,12 @@ export default function SettingsPage() {
     setIsMounted(true);
   }, []);
 
-  const update = <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
-    void updateSettings({ [key]: value });
-  };
+  const update = React.useCallback(
+    <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
+      void updateSettings({ [key]: value });
+    },
+    [updateSettings]
+  );
 
   const isAccentHexValid = HEX_COLOR_REGEX.test(settings.accentHex?.trim() ?? "");
 

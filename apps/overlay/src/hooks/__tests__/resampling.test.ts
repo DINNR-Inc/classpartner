@@ -6,7 +6,9 @@
 
 /**
  * Test helper: Generate a sine wave at a specific frequency
+ * Uncomment and use when implementing full integration tests
  */
+/*
 function generateSineWave(
   frequency: number,
   sampleRate: number,
@@ -22,11 +24,14 @@ function generateSineWave(
 
   return wave;
 }
+*/
 
 /**
  * Test helper: Compute FFT magnitude spectrum (simple DFT for testing)
  * Returns array of magnitudes for frequency bins
+ * Uncomment and use when implementing full integration tests
  */
+/*
 function computeSpectrum(signal: Float32Array, sampleRate: number): Float32Array {
   const N = signal.length;
   const buffer = new ArrayBuffer(Math.floor(N / 2) * Float32Array.BYTES_PER_ELEMENT);
@@ -46,6 +51,7 @@ function computeSpectrum(signal: Float32Array, sampleRate: number): Float32Array
 
   return spectrum;
 }
+*/
 
 /**
  * Test 1: Verify no aliasing when downsampling 48kHz → 16kHz with 7kHz tone
@@ -54,8 +60,8 @@ function computeSpectrum(signal: Float32Array, sampleRate: number): Float32Array
 export function testDownsampleWithinNyquist(): boolean {
   console.log('\n=== Test 1: Downsample 48kHz → 16kHz (7kHz tone, within Nyquist) ===');
 
-  // Generate 7kHz sine wave at 48kHz
-  const inputSignal = generateSineWave(7000, 48000, 0.1);
+  // Example: Generate 7kHz sine wave at 48kHz
+  // const inputSignal = generateSineWave(7000, 48000, 0.1);
 
   // Note: This test requires access to the AudioService.resample method
   // For actual testing, you would need to export/expose the resample method
@@ -76,8 +82,8 @@ export function testDownsampleWithinNyquist(): boolean {
 export function testDownsampleAliasingPrevention(): boolean {
   console.log('\n=== Test 2: Downsample 48kHz → 16kHz (12kHz tone, above Nyquist) ===');
 
-  // Generate 12kHz sine wave at 48kHz
-  const inputSignal = generateSineWave(12000, 48000, 0.1);
+  // Example: Generate 12kHz sine wave at 48kHz
+  // const inputSignal = generateSineWave(12000, 48000, 0.1);
 
   console.log('✓ Test requires integration with AudioService.resample()');
   console.log('  Expected: 12kHz tone filtered out (anti-aliasing filter)');
@@ -93,8 +99,8 @@ export function testDownsampleAliasingPrevention(): boolean {
 export function testUpsampleNoFilter(): boolean {
   console.log('\n=== Test 3: Upsample 16kHz → 48kHz (no filter needed) ===');
 
-  // Generate 5kHz sine wave at 16kHz
-  const inputSignal = generateSineWave(5000, 16000, 0.1);
+  // Example: Generate 5kHz sine wave at 16kHz
+  // const inputSignal = generateSineWave(5000, 16000, 0.1);
 
   console.log('✓ Test requires integration with AudioService.resample()');
   console.log('  Expected: 5kHz tone preserved, no filtering applied (upsampling)');
