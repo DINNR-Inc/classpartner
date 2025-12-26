@@ -1,6 +1,31 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 
-// Browser AudioService implementation (from original renderer.js)
+/**
+ * Browser AudioService implementation with anti-aliased audio resampling
+ *
+ * **Resampling Approach:**
+ * Uses windowed-sinc FIR low-pass filter to prevent aliasing during downsampling.
+ *
+ * - **Why anti-aliasing is needed:** When downsampling (e.g., 48kHz → 16kHz), frequencies
+ *   above the new Nyquist rate (8kHz) will alias into lower frequencies, causing artifacts.
+ *
+ * - **Implementation:** Before downsampling, applies a windowed-sinc FIR filter with:
+ *   - Cutoff at new Nyquist frequency (0.5 / ratio)
+ *   - Hamming window for spectral shaping
+ *   - Kernel size adapts to downsample ratio (larger ratio = wider filter)
+ *   - Normalized to preserve DC gain
+ *
+ * - **Performance:** Lightweight in-house solution, no external dependencies.
+ *   Filter applied only when downsampling (fromRate > toRate), bypassed for upsampling.
+ *
+ * - **Testing:** See __tests__/resampling.test.ts for validation scenarios:
+ *   - Common Bluetooth scenarios (48kHz/8kHz → 16kHz)
+ *   - Aliasing prevention verification
+ *   - Frequency preservation tests
+ *
+ * For production use with critical audio quality requirements, consider integrating
+ * a professional-grade resampler library (e.g., libsamplerate-js).
+ */
 class AudioService {
   private mediaStream: MediaStream | null = null;
   private audioContext: AudioContext | null = null;
@@ -33,7 +58,61 @@ class AudioService {
   }
 
   /**
-   * Resample audio from one sample rate to another using linear interpolation
+   * Apply a simple FIR low-pass filter to prevent aliasing during downsampling.
+   * Uses a windowed-sinc approach with Hamming window for anti-aliasing.
+   * @param inputData Audio samples to filter
+   * @param ratio Downsample ratio (fromRate / toRate)
+   * @returns Filtered audio samples
+   */
+  private applyAntiAliasingFilter(inputData: Float32Array, ratio: number): Float32Array {
+    // Calculate filter kernel size based on downsample ratio
+    // Larger ratios need wider filters to prevent aliasing
+    const kernelSize = Math.min(Math.ceil(ratio * 8), 64) | 1; // Ensure odd size, cap at 64
+    const halfKernel = Math.floor(kernelSize / 2);
+
+    // Cutoff frequency at Nyquist of target rate (0.5 / ratio)
+    const cutoff = 0.5 / ratio;
+
+    // Build windowed-sinc FIR filter kernel with Hamming window
+    const kernel = new Float32Array(kernelSize);
+    let kernelSum = 0;
+    for (let i = 0; i < kernelSize; i++) {
+      const x = i - halfKernel;
+      // Sinc function
+      const sinc = x === 0 ? 1 : Math.sin(Math.PI * cutoff * x) / (Math.PI * cutoff * x);
+      // Hamming window
+      const window = 0.54 - 0.46 * Math.cos((2 * Math.PI * i) / (kernelSize - 1));
+      kernel[i] = sinc * window * cutoff;
+      kernelSum += kernel[i];
+    }
+
+    // Normalize kernel to preserve DC gain
+    for (let i = 0; i < kernelSize; i++) {
+      kernel[i] /= kernelSum;
+    }
+
+    // Apply convolution
+    const buffer = new ArrayBuffer(inputData.length * Float32Array.BYTES_PER_ELEMENT);
+    const filtered = new Float32Array(buffer);
+
+    for (let i = 0; i < inputData.length; i++) {
+      let sum = 0;
+      for (let j = 0; j < kernelSize; j++) {
+        const sampleIndex = i - halfKernel + j;
+        // Handle boundaries with clamping
+        const sample = inputData[Math.max(0, Math.min(sampleIndex, inputData.length - 1))] || 0;
+        sum += sample * kernel[j];
+      }
+      filtered[i] = sum;
+    }
+
+    return filtered;
+  }
+
+  /**
+   * Resample audio from one sample rate to another with anti-aliasing.
+   * Uses windowed-sinc FIR low-pass filter to prevent aliasing during downsampling,
+   * followed by linear interpolation for sample rate conversion.
    * @param inputData Audio samples at original sample rate
    * @param fromRate Original sample rate
    * @param toRate Target sample rate (16000)
@@ -45,16 +124,22 @@ class AudioService {
     }
 
     const ratio = fromRate / toRate;
+
+    // Apply anti-aliasing filter when downsampling to prevent frequency folding
+    const sourceData = ratio > 1 ? this.applyAntiAliasingFilter(inputData, ratio) : inputData;
+
     const outputLength = Math.round(inputData.length / ratio);
-    const output = new Float32Array(outputLength);
+    // Create ArrayBuffer first, then Float32Array from it to ensure ArrayBuffer type
+    const buffer = new ArrayBuffer(outputLength * Float32Array.BYTES_PER_ELEMENT);
+    const output = new Float32Array(buffer);
 
     for (let i = 0; i < outputLength; i++) {
       const srcIndex = i * ratio;
       const srcIndexFloor = Math.floor(srcIndex);
       const fraction = srcIndex - srcIndexFloor;
 
-      const sample1 = inputData[srcIndexFloor] || 0;
-      const sample2 = inputData[Math.min(srcIndexFloor + 1, inputData.length - 1)] || 0;
+      const sample1 = sourceData[srcIndexFloor] || 0;
+      const sample2 = sourceData[Math.min(srcIndexFloor + 1, sourceData.length - 1)] || 0;
 
       // Linear interpolation
       output[i] = sample1 + (sample2 - sample1) * fraction;

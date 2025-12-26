@@ -363,8 +363,8 @@ async function rerankResults(query, hits, topN = 20) {
         continue;
       }
 
-      // Cross-encoder input: [query, passage]
-      const result = await reranker(query, seg.text, { topk: 1 });
+      // Cross-encoder input: object with text (query) and text_pair (passage)
+      const result = await reranker({ text: query, text_pair: seg.text }, { topk: 1 });
       const crossScore = result?.[0]?.score ?? 0;
       rerankedScores.push([crossScore, item, source]);
     }

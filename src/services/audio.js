@@ -215,11 +215,15 @@ class AudioService extends EventEmitter {
     if (!this.audioContext) return;
 
     this.stateChangeHandler = () => {
-      console.log(`[AudioService] AudioContext state changed: ${this.audioContext.state}`);
+      // Capture audioContext locally to avoid race conditions if it's nulled during cleanup
+      const ctx = this.audioContext;
+      if (!ctx) return;
 
-      if (this.audioContext.state === 'suspended') {
+      console.log(`[AudioService] AudioContext state changed: ${ctx.state}`);
+
+      if (ctx.state === 'suspended') {
         console.warn('[AudioService] AudioContext suspended, attempting to resume...');
-        this.audioContext.resume()
+        ctx.resume()
           .then(() => {
             console.log('[AudioService] AudioContext resumed successfully');
             this.emit('context-resumed');
@@ -228,7 +232,7 @@ class AudioService extends EventEmitter {
             console.error('[AudioService] Failed to resume AudioContext:', err);
             this.emit('context-resume-failed', err);
           });
-      } else if (this.audioContext.state === 'interrupted') {
+      } else if (ctx.state === 'interrupted') {
         console.warn('[AudioService] AudioContext interrupted (likely Bluetooth device change)');
         this.emit('context-interrupted');
       }
@@ -330,6 +334,11 @@ class AudioService extends EventEmitter {
         this.mediaStream = null;
       }
       if (this.audioContext && this.audioContext.state !== 'closed') {
+        // Remove state change handler before closing to prevent handler firing during/after close
+        if (this.stateChangeHandler) {
+          this.audioContext.removeEventListener('statechange', this.stateChangeHandler);
+          this.stateChangeHandler = null;
+        }
         await this.audioContext.close();
         this.audioContext = null;
       }
