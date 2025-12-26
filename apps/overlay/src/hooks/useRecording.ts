@@ -117,12 +117,12 @@ class AudioService {
 
       this.processor.onaudioprocess = (event) => {
         const inputBuffer = event.inputBuffer;
-        let inputData = inputBuffer.getChannelData(0);
+        const rawInputData = inputBuffer.getChannelData(0);
 
         // Resample to 16kHz if needed (e.g., AirPods forcing 8kHz)
-        if (this.needsResampling) {
-          inputData = this.resample(inputData, this.actualSampleRate, 16000);
-        }
+        const inputData = this.needsResampling
+          ? this.resample(rawInputData, this.actualSampleRate, 16000)
+          : rawInputData;
 
         // Convert to PCM16
         const pcmData = new Int16Array(inputData.length);
@@ -302,6 +302,7 @@ class AudioService {
       // Save state
       const deviceId = this.currentDeviceId;
       const wasRecording = this.isRecording;
+      const currentGain = this.gainNode?.gain.value || 1.0;
       this.isRecording = false;
 
       // Clean up current resources
@@ -328,7 +329,7 @@ class AudioService {
 
       // Attempt to restart
       if (wasRecording) {
-        const success = await this.startRecording(deviceId, this.gainNode?.gain.value || 1.0);
+        const success = await this.startRecording(deviceId, currentGain);
 
         if (success) {
           console.log('[AudioService] Reconnection successful');
