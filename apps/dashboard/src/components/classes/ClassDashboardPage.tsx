@@ -51,6 +51,15 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
     if (tab) setActiveTab(tab);
   }, [searchParams]);
 
+  // Set this class as active for overlay context
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && window.transcriptStorage?.setActiveClass) {
+      window.transcriptStorage.setActiveClass(detail.classInfo.id).catch((err: Error) => {
+        console.error("Failed to set active class:", err);
+      });
+    }
+  }, [detail.classInfo.id]);
+
   const handleTabChange = (val: string) => {
     setActiveTab(val);
     const params = new URLSearchParams(searchParams.toString());

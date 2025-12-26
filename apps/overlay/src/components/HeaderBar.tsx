@@ -18,6 +18,7 @@ interface HeaderBarProps {
   micGain: number;
   onMicGainChange: (gain: number) => void;
   onRecordToggle: () => void;
+  sampleRateWarning?: string | null;
 }
 
 export function HeaderBar({
@@ -31,6 +32,7 @@ export function HeaderBar({
   micGain,
   onMicGainChange,
   onRecordToggle,
+  sampleRateWarning,
 }: HeaderBarProps) {
 
   // Map app state to UI state for waveform
@@ -93,6 +95,14 @@ export function HeaderBar({
                     <span className="text-foreground/50 text-[10px] font-medium whitespace-nowrap">
                       Start Recording
                     </span>
+                  </div>
+                )}
+                {/* Sample Rate Warning (Bluetooth) */}
+                {sampleRateWarning && isRecording && (
+                  <div className="absolute top-1 right-2 z-10">
+                    <div className="bg-yellow-500/90 text-black px-2 py-0.5 rounded-full text-[9px] font-medium shadow-md" title={sampleRateWarning}>
+                      BT
+                    </div>
                   </div>
                 )}
                 {/* Connection Status Text fallback if needed */}

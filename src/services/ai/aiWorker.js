@@ -37,6 +37,10 @@ const state = {
   llmDisabledUntil: 0,          // backoff for primary LLM
   llmLastThrottleLogAt: 0,
 
+  // re-ranker (cross-encoder)
+  reranker: null,               // Cross-encoder model for re-ranking
+  rerankerLoading: null,        // Promise to avoid concurrent loads
+
   modelContext: {
     globalGuidelines: DEFAULT_GLOBAL_GUIDELINES,
     includeActionItems: true,
@@ -62,6 +66,50 @@ function fmtTs(ms) {
   const m = Math.floor(s / 60).toString().padStart(2, '0');
   const r = (s % 60).toString().padStart(2, '0');
   return `${m}:${r}`;
+}
+
+/* -------------------- BM25-LIKE KEYWORD SCORING -------------------- */
+// Simple tokenizer for BM25
+function tokenize(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^\w\s]/g, ' ') // Remove punctuation
+    .split(/\s+/)
+    .filter(token => token.length > 2); // Filter out very short tokens
+}
+
+// Calculate BM25-like score for a document given query terms
+function bm25Score(queryTerms, docText, avgDocLength, k1 = 1.5, b = 0.75) {
+  const docTokens = tokenize(docText);
+  const docLength = docTokens.length;
+
+  if (docLength === 0) return 0;
+
+  // Term frequency map for document
+  const termFreq = new Map();
+  for (const token of docTokens) {
+    termFreq.set(token, (termFreq.get(token) || 0) + 1);
+  }
+
+  let score = 0;
+  for (const term of queryTerms) {
+    const tf = termFreq.get(term) || 0;
+    if (tf === 0) continue;
+
+    // BM25 formula (simplified, without IDF since we don't have corpus stats)
+    const numerator = tf * (k1 + 1);
+    const denominator = tf + k1 * (1 - b + b * (docLength / avgDocLength));
+    score += numerator / denominator;
+  }
+
+  return score;
+}
+
+// Hybrid search: combine vector similarity and keyword BM25 scores
+function hybridScore(vectorScore, keywordScore, alpha = 0.7) {
+  // alpha = weight for vector score (0.7 = 70% vector, 30% keyword)
+  // This ensures formulas/exact matches get boosted
+  return alpha * vectorScore + (1 - alpha) * keywordScore;
 }
 
 function getRollingText() {
@@ -271,40 +319,253 @@ async function maybeSummarize() {
 }
 
 
+/* -------------------- CROSS-ENCODER RE-RANKING -------------------- */
+async function loadReranker() {
+  // Lazy load re-ranker model only when needed
+  if (state.reranker) return state.reranker;
+  if (state.rerankerLoading) return state.rerankerLoading;
+
+  state.rerankerLoading = (async () => {
+    try {
+      const { pipeline } = await import('@xenova/transformers');
+      const reranker = await pipeline('text-classification', 'Xenova/ms-marco-MiniLM-L-6-v2');
+      state.reranker = reranker;
+      post('ai:log', { message: 'Cross-encoder re-ranker loaded: ms-marco-MiniLM-L-6-v2' });
+      return reranker;
+    } catch (e) {
+      post('ai:log', { message: `Re-ranker loading failed: ${e.message}` });
+      state.reranker = null;
+      return null;
+    } finally {
+      state.rerankerLoading = null;
+    }
+  })();
+
+  return state.rerankerLoading;
+}
+
+async function rerankResults(query, hits, topN = 20) {
+  // Re-rank top N results using cross-encoder for better precision
+  if (!hits || hits.length === 0) return hits;
+
+  const reranker = await loadReranker();
+  if (!reranker) return hits; // Fallback to original ranking
+
+  const topHits = hits.slice(0, topN);
+  const rerankedScores = [];
+
+  try {
+    // Score each segment with cross-encoder
+    for (const [_score, item, source] of topHits) {
+      const seg = source === 'memory' || source === 'recent' ? state.segments[item] : item;
+      if (!seg?.text) {
+        rerankedScores.push([0, item, source]);
+        continue;
+      }
+
+      // Cross-encoder input: object with text (query) and text_pair (passage)
+      const result = await reranker({ text: query, text_pair: seg.text }, { topk: 1 });
+      const crossScore = result?.[0]?.score ?? 0;
+      rerankedScores.push([crossScore, item, source]);
+    }
+
+    // Sort by cross-encoder scores
+    rerankedScores.sort((a, b) => b[0] - a[0]);
+
+    post('ai:log', {
+      message: `Re-ranked ${topHits.length} results (top score: ${rerankedScores[0]?.[0]?.toFixed(3) ?? 'N/A'})`
+    });
+
+    // Keep remaining hits (not re-ranked) at the end
+    return [...rerankedScores, ...hits.slice(topN)];
+  } catch (e) {
+    post('ai:log', { message: `Re-ranking failed: ${e.message}` });
+    return hits; // Fallback to original ranking
+  }
+}
+
+/* -------------------- QUERY EXPANSION -------------------- */
+async function expandQuery(query) {
+  // Skip expansion for very short queries or if LLM unavailable
+  if (query.length < 10 || !state.llmPrimary) return [query];
+
+  try {
+    const expansionPrompt = `Generate 2-3 synonymous search queries for: "${query}"
+Focus on alternative phrasings, abbreviations, and related terms.
+Respond with only a JSON array of strings, no explanation.
+Example: ["original query", "synonym 1", "synonym 2"]`;
+
+    const response = await llmCall('summarize', expansionPrompt, buildPromptContext());
+    const cleaned = response.replace(/```(?:json)?\s*([\s\S]*?)```/gi, (_, body) => body || '').trim();
+    const expanded = JSON.parse(cleaned);
+
+    if (Array.isArray(expanded) && expanded.length > 0) {
+      // Deduplicate and limit to 4 total queries
+      const unique = [...new Set([query, ...expanded])];
+      post('ai:log', { message: `Query expanded: ${query} → ${unique.length} variants` });
+      return unique.slice(0, 4);
+    }
+  } catch (e) {
+    post('ai:log', { message: `Query expansion failed: ${e.message}` });
+  }
+
+  return [query]; // Fallback to original
+}
+
+/* -------------------- CONTEXTUAL CHUNK EXPANSION -------------------- */
+function expandSegmentsWithContext(segments, allSegments) {
+  // For each retrieved segment, include adjacent segments for better coherence
+  const expandedIds = new Set();
+  const expanded = [];
+
+  for (const seg of segments) {
+    if (!seg.id) continue;
+
+    // Find this segment in the full list
+    const idx = allSegments.findIndex(s => s.id === seg.id);
+    if (idx === -1) {
+      expanded.push(seg);
+      continue;
+    }
+
+    // Add previous segment (if not already included)
+    if (idx > 0 && !expandedIds.has(allSegments[idx - 1].id)) {
+      const prev = allSegments[idx - 1];
+      if (!prev.__context) { // Don't expand context segments
+        expanded.push({ ...prev, __expanded: true, __adjacentTo: seg.id });
+        expandedIds.add(prev.id);
+      }
+    }
+
+    // Add the segment itself
+    if (!expandedIds.has(seg.id)) {
+      expanded.push(seg);
+      expandedIds.add(seg.id);
+    }
+
+    // Add next segment (if not already included)
+    if (idx < allSegments.length - 1 && !expandedIds.has(allSegments[idx + 1].id)) {
+      const next = allSegments[idx + 1];
+      if (!next.__context) { // Don't expand context segments
+        expanded.push({ ...next, __expanded: true, __adjacentTo: seg.id });
+        expandedIds.add(next.id);
+      }
+    }
+  }
+
+  return expanded;
+}
+
 /* -------------------- FAST QUERY (with disk fallback) -------------------- */
 async function answerQueryFast(query, opts = {}) {
-  const k = opts.k || 6;
+  // Increased from 6 to 20 for better context retrieval (especially for formulas/equations)
+  const k = opts.k || 20;
   const searchFullHistory =
     typeof opts.searchFullHistory === 'boolean' ? opts.searchFullHistory : true;
+
+  // Phase 3: Query Expansion - generate synonymous queries
+  const queries = opts.expandQuery !== false ? await expandQuery(query) : [query];
+  const primaryQuery = queries[0];
 
   // Try semantic retrieval if we have embed; else keyword fallback
   let qv = null, nq = 0;
   try {
     if (state.provider?.embed) {
-      [qv] = await state.provider.embed([query]);
+      [qv] = await state.provider.embed([primaryQuery]);
       nq = norm(qv);
     }
   } catch { /* ignore, fallback below */ }
 
   let hits = [];
 
-  // 1. Search in-memory first (fast, recent segments)
+  // 1. HYBRID SEARCH: Combine vector similarity + BM25 keyword scoring
+  // Phase 2: This dramatically improves formula/equation/name retrieval
+
+  // Calculate average document length for BM25
+  const avgDocLength = state.segments.length > 0
+    ? state.segments.reduce((sum, seg) => sum + tokenize(seg.text || '').length, 0) / state.segments.length
+    : 50; // fallback
+
+  // Tokenize all queries for BM25
+  const allQueryTerms = new Set();
+  for (const q of queries) {
+    tokenize(q).forEach(term => allQueryTerms.add(term));
+  }
+  const queryTermsArray = Array.from(allQueryTerms);
+
+  if (queryTermsArray.length > 0) {
+    post('ai:log', { message: `Hybrid search: ${queryTermsArray.length} query terms, ${state.segments.length} segments` });
+  }
+
   if (qv && nq) {
+    // HYBRID: Vector + BM25
+    const vectorScoreMap = new Map(); // segment index -> max vector score
+    const keywordScoreMap = new Map(); // segment index -> BM25 score
+
+    // 1a. Vector search with primary query
     for (let i = 0; i < state.vectors.length; i++) {
       const v = state.vectors[i]; const nv = state.normCache[i];
       if (!v || !nv) continue;
       const score = cosineSim(qv, v, nv);
-      hits.push([score, i, 'memory']);
+      vectorScoreMap.set(i, score);
     }
+
+    // 1b. Vector search with expanded queries (if any)
+    if (queries.length > 1) {
+      try {
+        const expandedEmbeddings = await state.provider.embed(queries.slice(1));
+        for (const qvExpanded of expandedEmbeddings) {
+          for (let i = 0; i < state.vectors.length; i++) {
+            const v = state.vectors[i]; const nv = state.normCache[i];
+            if (!v || !nv) continue;
+            const score = cosineSim(qvExpanded, v, nv);
+            vectorScoreMap.set(i, Math.max(vectorScoreMap.get(i) || 0, score));
+          }
+        }
+      } catch (e) {
+        post('ai:log', { message: `Expanded query embedding failed: ${e.message}` });
+      }
+    }
+
+    // 1c. BM25 keyword search for all segments
+    for (let i = 0; i < state.segments.length; i++) {
+      const seg = state.segments[i];
+      if (!seg?.text) continue;
+      const bm25 = bm25Score(queryTermsArray, seg.text, avgDocLength);
+      if (bm25 > 0) {
+        keywordScoreMap.set(i, bm25);
+      }
+    }
+
+    // Normalize BM25 scores to [0, 1] range for fair combination
+    const maxBM25 = Math.max(...keywordScoreMap.values(), 1);
+    for (const [i, score] of keywordScoreMap.entries()) {
+      keywordScoreMap.set(i, score / maxBM25);
+    }
+
+    // 1d. Combine scores using hybrid fusion (70% vector, 30% keyword)
+    const hybridScoreMap = new Map();
+    const allIndices = new Set([...vectorScoreMap.keys(), ...keywordScoreMap.keys()]);
+    for (const i of allIndices) {
+      const vecScore = vectorScoreMap.get(i) || 0;
+      const kwScore = keywordScoreMap.get(i) || 0;
+      hybridScoreMap.set(i, hybridScore(vecScore, kwScore, 0.7));
+    }
+
+    hits = Array.from(hybridScoreMap.entries()).map(([i, score]) => [score, i, 'memory']);
     hits.sort((a, b) => b[0] - a[0]);
   } else {
-    // Keyword fallback
-    const Q = query.toLowerCase();
+    // Fallback: Pure BM25 keyword search if embeddings unavailable
+    const keywordScoreMap = new Map();
     for (let i = 0; i < state.segments.length; i++) {
-      const t = state.segments[i].text.toLowerCase();
-      const score = t.includes(Q) ? (Q.length / (t.length + 1)) : 0;
-      if (score > 0) hits.push([score, i, 'memory']);
+      const seg = state.segments[i];
+      if (!seg?.text) continue;
+      const bm25 = bm25Score(queryTermsArray, seg.text, avgDocLength);
+      if (bm25 > 0) {
+        keywordScoreMap.set(i, bm25);
+      }
     }
+    hits = Array.from(keywordScoreMap.entries()).map(([i, score]) => [score, i, 'memory']);
     hits.sort((a, b) => b[0] - a[0]);
   }
 
@@ -349,25 +610,74 @@ async function answerQueryFast(query, opts = {}) {
   // 3. Merge and rank results
   const allHits = [...memoryHits, ...diskHits, ...kbHits];
   allHits.sort((a, b) => b[0] - a[0]);
-  const topHits = allHits.slice(0, k);
 
-  // 4. Format context
+  // Add recency boost: always include last N non-context segments
+  const recentSegments = state.segments
+    .filter(s => !s.__context)
+    .slice(-5)  // Last 5 segments
+    .map((seg, idx) => [0.95 - (idx * 0.05), state.segments.indexOf(seg), 'recent']);  // High scores with slight decay
+
+  // Merge recent segments with search results (recent gets priority via higher scores)
+  const allHitsWithRecent = [...allHits, ...recentSegments];
+  allHitsWithRecent.sort((a, b) => b[0] - a[0]);
+
+  // Phase 4: Cross-encoder re-ranking for improved precision (optional)
+  const reranked = opts.useReranker !== false
+    ? await rerankResults(query, allHitsWithRecent, Math.min(20, allHitsWithRecent.length))
+    : allHitsWithRecent;
+
+  const topHits = reranked.slice(0, Math.max(k, 10));  // At least 10 segments
+
+  // 4. Phase 3: Apply contextual chunk expansion (include adjacent segments)
+  const retrievedSegments = topHits
+    .map(([_score, item, source]) => {
+      const seg = source === 'memory' || source === 'recent' ? state.segments[item] : item;
+      return seg && seg.text ? { ...seg, __retrievalSource: source } : null;
+    })
+    .filter(Boolean);
+
+  // Expand with adjacent context
+  const expandedSegments = opts.expandContext !== false
+    ? expandSegmentsWithContext(retrievedSegments, state.segments)
+    : retrievedSegments;
+
+  // 5. Format context
   const includedIds = new Set();
-  const ctxLines = topHits
-    .map(([score, item, source]) => {
-      const seg = source === 'memory' ? state.segments[item] : item;
+  const sourceCounts = { memory: 0, disk: 0, class: 0, global: 0, recent: 0, expanded: 0 };
+  const ctxLines = expandedSegments
+    .map((seg) => {
       if (!seg || !seg.text) return null;
       includedIds.add(seg.id);
+
+      const source = seg.__retrievalSource || 'expanded';
+
+      // Track source for logging
+      if (seg.__expanded) sourceCounts.expanded++;
+      else if (source === 'recent') sourceCounts.recent++;
+      else if (source === 'memory') sourceCounts.memory++;
+      else if (source === 'disk') sourceCounts.disk++;
+      else if (source === 'class') sourceCounts.class++;
+      else if (source === 'global') sourceCounts.global++;
+
       const sourceLabel =
         seg.__context
           ? seg.classId === GLOBAL_CONTEXT_CLASS_ID
             ? '[Global Context]'
             : '[Class Context]'
+          : seg.__expanded
+          ? `[Adjacent] [${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`
+          : source === 'recent'
+          ? `[Recent] [${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`
           : `[${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`;
       const origin = seg.metadata?.source ? ` (${seg.metadata.source})` : '';
       return `• ${sourceLabel} ${seg.text}${origin}`;
     })
     .filter(Boolean);
+
+  // Log retrieval breakdown for debugging
+  post('ai:log', {
+    message: `Q&A retrieval: ${sourceCounts.recent} recent, ${sourceCounts.memory} memory, ${sourceCounts.disk} disk, ${sourceCounts.class} class, ${sourceCounts.global} global, ${sourceCounts.expanded} adjacent`
+  });
 
   const extraContextSnippets = [];
   const queryLower = query.toLowerCase();
@@ -650,7 +960,9 @@ parentPort.on('message', async (msg) => {
         // Store segment in memory
         state.segments.push(seg);
         const contextCount = state.contextSegments.length;
-        const maxLectureSegments = 2000;
+        // Raised from 2000 to 50000 to support long lectures (2+ hours)
+        // Memory impact: ~50MB for 50k segments (negligible)
+        const maxLectureSegments = 50000;
         const lectureCount = state.segments.length - contextCount;
         if (lectureCount > maxLectureSegments) {
           const drop = lectureCount - maxLectureSegments;

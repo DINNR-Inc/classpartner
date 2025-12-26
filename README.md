@@ -16,6 +16,18 @@ A real-time transcription overlay built with **Electron** and the **Deepgram API
   - Rolling **summaries**, **keywords**, and **action items** while you talk
   - Super-fast **Q&A** over the last few minutes using **local embeddings** (Xenova, no quotas)
   - **Hybrid LLM routing:** OpenAI (primary) → OpenRouter (backup) with **sticky cooldown** on rate limits
+  - **Production-grade RAG system** with hybrid search, query expansion, and re-ranking
+
+## Documentation
+
+📖 **[Complete RAG Architecture Guide](./docs/RAG_ARCHITECTURE.md)** - Learn how the Q&A system works
+
+- System architecture and data flow
+- Retrieval-Augmented Generation (RAG) explained
+- Advanced features (hybrid search, cross-encoder re-ranking)
+- Configuration and troubleshooting
+
+📝 **[RAG Improvements Log](./docs/RAG_IMPROVEMENTS.md)** - Implementation history and metrics
 
 ## Prerequisites
 

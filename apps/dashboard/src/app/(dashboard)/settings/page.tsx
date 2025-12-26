@@ -91,7 +91,7 @@ function hueToHex(hue: number, saturation = 0.78, lightness = 0.55): string {
 }
 
 export default function SettingsPage() {
-  const { settings, updateSettings, isLoading } = useSettings();
+  const { settings, updateSettings } = useSettings();
   const [isMounted, setIsMounted] = React.useState(false);
 
   // Prevent hydration mismatch
@@ -99,9 +99,12 @@ export default function SettingsPage() {
     setIsMounted(true);
   }, []);
 
-  const update = <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
-    void updateSettings({ [key]: value });
-  };
+  const update = React.useCallback(
+    <K extends keyof typeof settings>(key: K, value: (typeof settings)[K]) => {
+      void updateSettings({ [key]: value });
+    },
+    [updateSettings]
+  );
 
   const isAccentHexValid = HEX_COLOR_REGEX.test(settings.accentHex?.trim() ?? "");
 
@@ -121,7 +124,7 @@ export default function SettingsPage() {
       const nextHex = hueToHex(hue);
       update("accentHex", nextHex);
     },
-    []
+    [update]
   );
 
   // Prevent hydration mismatch by not rendering until mounted

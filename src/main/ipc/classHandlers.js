@@ -2,8 +2,11 @@
 // Class management IPC handlers
 
 const { ipcMain } = require('electron');
+const Store = require('electron-store');
 const { ensureTranscriptStorage } = require('../services/storageService');
 const { services } = require('../core/state');
+
+const store = new Store();
 
 /**
  * Setup class IPC handlers
@@ -70,6 +73,18 @@ function setupClassHandlers() {
       const { id, ...settings } = payload;
       const updated = services.transcriptStorage.updateClassSettings(id, settings);
       return { success: true, class: updated };
+    } catch (e) {
+      return { success: false, error: String(e?.message ?? e) };
+    }
+  });
+
+  // Set active class (for overlay context)
+  ipcMain.handle('storage:classes:set-active', (_evt, classId) => {
+    try {
+      if (!classId) return { success: false, error: 'classId is required' };
+      store.set('lastUsedClassId', classId);
+      console.log('[MAIN] Active class set:', classId);
+      return { success: true };
     } catch (e) {
       return { success: false, error: String(e?.message ?? e) };
     }
