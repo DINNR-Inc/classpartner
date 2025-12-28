@@ -128,6 +128,7 @@ contextBridge.exposeInMainWorld("ai", {
   ask: (query, opts) => ipcRenderer.invoke("ai:query", { query, opts }),
   selftest: (segments) => ipcRenderer.invoke("ai:selftest", { segments }),
   lostRecap: (payload) => ipcRenderer.invoke("ai:lost-recap", payload),
+  cleanupTranscript: (text) => ipcRenderer.invoke("ai:cleanup-transcript", { text }),
 });
 
 /**

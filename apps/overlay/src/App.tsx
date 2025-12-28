@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { MessageSquare, Sparkles } from 'lucide-react';
 import {
   ResizableHandle,
   ResizablePanel,
@@ -11,11 +12,19 @@ import { ChatPanel } from '@/components/ChatPanel';
 import { useTranscription } from '@/hooks/useTranscription';
 import { useRecording } from '@/hooks/useRecording';
 import { useAIAnalysis } from '@/hooks/useAIAnalysis';
+import { useTranscriptCleanup } from '@/hooks/useTranscriptCleanup';
+import { cn } from '@/lib/utils';
 
 
 function App() {
   const [selectedDevice, setSelectedDevice] = useState<string>("");
   const [isMuted, setIsMuted] = useState(false);
+
+  // Panel visibility state (transcript always visible)
+  const [visiblePanels, setVisiblePanels] = useState({
+    aiInsights: true,
+    chat: true,
+  });
 
   const {
     interimText,
@@ -40,24 +49,71 @@ function App() {
     queryAI,
   } = useAIAnalysis();
 
+  const {
+    processSegments,
+    cleanupRemainingBlocks,
+    getCleanedText,
+    isBlockCleaned,
+    isProcessing: isCleaningUp,
+    reset: resetCleanup,
+  } = useTranscriptCleanup();
+
   // Sync mute state with mic gain
   useEffect(() => {
     updateMicGain(isMuted ? 0 : 1);
   }, [isMuted, updateMicGain]);
 
+  // Process segments for cleanup when they change (triggers cleanup when minute changes)
+  useEffect(() => {
+    if (isRecording && finalSegments.length > 0) {
+      processSegments(finalSegments);
+    }
+  }, [isRecording, finalSegments, processSegments]);
+
   const handleRecordToggle = async () => {
     if (isRecording) {
       await stopRecording();
+      // Run final cleanup for any remaining blocks
+      if (finalSegments.length > 0) {
+        cleanupRemainingBlocks(finalSegments);
+      }
     } else {
-      // Don't clear transcript - preserve previous session for context
+      resetCleanup();
       await startRecording(selectedDevice);
     }
   };
 
-  // Main layout - always visible
+  const togglePanel = useCallback((panelId: keyof typeof visiblePanels) => {
+    setVisiblePanels(prev => ({
+      ...prev,
+      [panelId]: !prev[panelId],
+    }));
+  }, []);
+
+  const showPanel = useCallback((panelId: keyof typeof visiblePanels) => {
+    setVisiblePanels(prev => ({
+      ...prev,
+      [panelId]: true,
+    }));
+  }, []);
+
+  // Calculate if chat column should be shown
+  const showRightColumn = visiblePanels.chat;
+
+  // Check if any panel is hidden to show the footer bar
+  const hasHiddenPanels = !visiblePanels.aiInsights || !visiblePanels.chat;
+
   return (
     <div className="w-screen h-screen flex flex-col glass-panel overflow-hidden">
-      {/* Header */}
+      {/* Title Bar - for window controls (traffic lights) */}
+      <div
+        className="h-7 w-full bg-[#1a1d21] border-b border-white/5 shrink-0"
+        style={{ WebkitAppRegion: 'drag' } as any}
+      >
+        <div className="h-full flex items-center pl-[70px]" />
+      </div>
+
+      {/* Header Controls Bar */}
       <HeaderBar
         isRecording={isRecording}
         connectionStatus={connectionStatus}
@@ -73,49 +129,104 @@ function App() {
       />
 
       {/* Main Content */}
-      <div className="flex-1 flex relative overflow-hidden">
-        <ResizablePanelGroup direction="horizontal" className="flex-1">
-          {/* Left Column: Transcript + AI Insights */}
-          <ResizablePanel defaultSize={60} minSize={40}>
-            <ResizablePanelGroup direction="vertical" className="h-full">
-              {/* Transcript Panel (Top) */}
-              <ResizablePanel defaultSize={65} minSize={30}>
-                <TranscriptPanel
-                  interimText={interimText}
-                  finalSegments={finalSegments}
-                  isRecording={isRecording}
-                />
-              </ResizablePanel>
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 overflow-hidden">
+          <ResizablePanelGroup direction="horizontal" className="h-full">
+            {/* Left Column: Transcript + AI Insights */}
+            <ResizablePanel defaultSize={showRightColumn ? 60 : 100} minSize={40}>
+              <ResizablePanelGroup direction="vertical" className="h-full">
+                {/* Transcript Panel - Always visible */}
+                <ResizablePanel defaultSize={visiblePanels.aiInsights ? 65 : 100} minSize={30}>
+                  <TranscriptPanel
+                    interimText={interimText}
+                    finalSegments={finalSegments}
+                    isRecording={isRecording}
+                    isCleaningUp={isCleaningUp}
+                    getCleanedText={getCleanedText}
+                    isBlockCleaned={isBlockCleaned}
+                  />
+                </ResizablePanel>
 
-              <ResizableHandle withHandle className="h-1 bg-white/10 hover:bg-white/20" />
+                {visiblePanels.aiInsights && (
+                  <>
+                    <ResizableHandle withHandle className="h-1 bg-white/10 hover:bg-white/20" />
 
-              {/* AI Insights Panel (Bottom) */}
-              <ResizablePanel defaultSize={35} minSize={15}>
-                <AIInsights
-                  summary={summary}
-                  isProcessing={isProcessing}
-                />
-              </ResizablePanel>
-            </ResizablePanelGroup>
-          </ResizablePanel>
+                    {/* AI Insights Panel */}
+                    <ResizablePanel defaultSize={35} minSize={15}>
+                      <AIInsights
+                        summary={summary}
+                        isProcessing={isProcessing}
+                        onHide={() => togglePanel('aiInsights')}
+                      />
+                    </ResizablePanel>
+                  </>
+                )}
+              </ResizablePanelGroup>
+            </ResizablePanel>
 
-          <ResizableHandle withHandle className="w-1 bg-white/10 hover:bg-white/20" />
+            {showRightColumn && (
+              <>
+                <ResizableHandle withHandle className="w-1 bg-white/10 hover:bg-white/20" />
 
-          {/* Right Column: Chat (Full Height) */}
-          <ResizablePanel defaultSize={40} minSize={25}>
-            <ChatPanel
-              onQueryAI={queryAI}
-              isVisible={true}
-              onToggle={() => { }}
-              transcriptSegments={finalSegments}
-            />
-          </ResizablePanel>
-        </ResizablePanelGroup>
+                {/* Right Column: Chat */}
+                <ResizablePanel defaultSize={40} minSize={25}>
+                  <ChatPanel
+                    onQueryAI={queryAI}
+                    isVisible={true}
+                    onToggle={() => { }}
+                    onHide={() => togglePanel('chat')}
+                  />
+                </ResizablePanel>
+              </>
+            )}
+          </ResizablePanelGroup>
+        </div>
+
+        {/* Footer bar for hidden panel toggles - only shows when panels are hidden */}
+        {hasHiddenPanels && (
+          <div className="shrink-0 h-12 bg-[#1a1d21] border-t border-white/10 flex items-center justify-between px-4">
+            {/* AI Insights toggle - left side */}
+            <div>
+              {!visiblePanels.aiInsights && (
+                <button
+                  onClick={() => showPanel('aiInsights')}
+                  className={cn(
+                    "flex items-center gap-2 px-3 py-1.5 rounded-lg",
+                    "bg-amber-500/20 border border-amber-500/30",
+                    "hover:bg-amber-500/30 transition-colors",
+                    "text-amber-400 text-[11px] font-medium"
+                  )}
+                >
+                  <Sparkles className="size-3.5" />
+                  <span>Show AI Insights</span>
+                </button>
+              )}
+            </div>
+
+            {/* Chat toggle - right side */}
+            <div>
+              {!visiblePanels.chat && (
+                <button
+                  onClick={() => showPanel('chat')}
+                  className={cn(
+                    "flex items-center gap-2 px-3 py-1.5 rounded-lg",
+                    "bg-blue-500/20 border border-blue-500/30",
+                    "hover:bg-blue-500/30 transition-colors",
+                    "text-blue-400 text-[11px] font-medium"
+                  )}
+                >
+                  <MessageSquare className="size-3.5" />
+                  <span>Show Chat</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Error Toast (if needed) */}
+      {/* Error Toast */}
       {transcriptionError && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-red-500/90 text-white text-[11px] px-4 py-2 rounded-md shadow-lg animate-fade-in">
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-red-500/90 text-white text-[11px] px-4 py-2 rounded-md shadow-lg animate-fade-in z-50">
           {transcriptionError}
         </div>
       )}

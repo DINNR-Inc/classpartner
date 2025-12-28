@@ -36,6 +36,8 @@ function createOverlayWindow() {
     transparent: false,
     alwaysOnTop: true,
     resizable: true,
+    minWidth: 400,
+    minHeight: 480,
     skipTaskbar: true,
     vibrancy: 'under-window', // Optional: adds macOS blur effect
     webPreferences: {

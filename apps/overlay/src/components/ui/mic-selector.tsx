@@ -63,9 +63,9 @@ export function MicSelector({
 
   const currentDevice = devices.find((d) => d.deviceId === selectedDevice) ||
     devices[0] || {
-      label: loading ? "Loading..." : "No microphone",
-      deviceId: "",
-    }
+    label: loading ? "Loading..." : "No microphone",
+    deviceId: "",
+  }
 
   const handleDeviceSelect = (deviceId: string, e?: React.MouseEvent) => {
     e?.preventDefault()
@@ -113,7 +113,7 @@ export function MicSelector({
           <ChevronsUpDown className="h-3 w-3 flex-shrink-0" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" side="top" className="w-72">
+      <DropdownMenuContent align="center" side="bottom" className="w-72 bg-[#1e2227] border-white/10">
         {loading ? (
           <DropdownMenuItem disabled>Loading devices...</DropdownMenuItem>
         ) : error ? (

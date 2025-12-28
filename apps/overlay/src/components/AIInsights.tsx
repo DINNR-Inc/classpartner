@@ -1,10 +1,18 @@
 import { useState, useEffect, useRef } from 'react';
+import { MoreVertical, EyeOff } from 'lucide-react';
 import { ScrollArea } from './ui/scroll-area';
 import { cn } from '@/lib/utils';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 
 interface AIInsightsProps {
   summary: string;
   isProcessing: boolean;
+  onHide?: () => void;
 }
 
 interface InsightCard {
@@ -31,6 +39,7 @@ function parseMarkdown(text: string): React.ReactNode[] {
 export function AIInsights({
   summary,
   isProcessing,
+  onHide,
 }: AIInsightsProps) {
   const [insights, setInsights] = useState<InsightCard[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -69,7 +78,7 @@ export function AIInsights({
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-2 border-b border-white/10 shrink-0 h-10">
         <div className="flex items-center gap-3">
-          <span className="text-[11px] font-bold tracking-wider text-white/90 uppercase">AI Insights</span>
+          <span className="text-[11px] font-semibold tracking-wider text-white/90 uppercase font-heading">AI Insights</span>
 
           {isProcessing && (
             <div className="flex items-center gap-2 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20">
@@ -79,9 +88,28 @@ export function AIInsights({
           )}
         </div>
 
-        {insights.length > 0 && (
-          <span className="text-[10px] text-white/40">{insights.length} insights</span>
-        )}
+        {/* 3-dot menu */}
+        <div className="flex items-center gap-2">
+          {insights.length > 0 && (
+            <span className="text-[10px] text-white/40">{insights.length} insights</span>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="p-1 rounded hover:bg-white/10 transition-colors">
+                <MoreVertical className="h-3.5 w-3.5 text-white/50" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="bg-[#1e2227] border-white/10 min-w-[140px]">
+              <DropdownMenuItem
+                onClick={onHide}
+                className="text-[11px] text-white/80 hover:bg-white/10 cursor-pointer"
+              >
+                <EyeOff className="h-3.5 w-3.5 mr-2" />
+                Hide Panel
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       <ScrollArea className="flex-1">

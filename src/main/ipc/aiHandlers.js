@@ -138,14 +138,33 @@ function setupAiHandlers() {
     }
   });
 
+  // Transcript cleanup (uses lightweight MiniMax model)
+  ipcMain.handle('ai:cleanup-transcript', async (_evt, payload = {}) => {
+    try {
+      const { cleanupTranscript } = require('../../services/ai/providers/providerFactory');
+      const rawText = typeof payload.text === 'string' ? payload.text : '';
+
+      if (!rawText.trim()) {
+        return { success: false, error: 'No text provided for cleanup' };
+      }
+
+      console.log('[CLEANUP] Processing block with', rawText.length, 'chars');
+      const result = await cleanupTranscript(rawText);
+      return result;
+    } catch (error) {
+      console.error('[CLEANUP] Handler error:', error);
+      return { success: false, error: String(error?.message ?? error) };
+    }
+  });
+
   // AI self-test
   ipcMain.handle('ai:selftest', async (_evt, payload = {}) => {
     if (!services.aiPipeline) return { success: false, error: 'aiPipeline not ready' };
     const segments = Array.isArray(payload?.segments)
       ? payload.segments
       : Array.isArray(payload)
-      ? payload
-      : [];
+        ? payload
+        : [];
     if (!segments.length) {
       return { success: false, error: 'No segments provided for AI self-test' };
     }
