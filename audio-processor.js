@@ -10,6 +10,15 @@ class PCM16Worklet extends AudioWorkletProcessor {
     this.inRate = sampleRate;              // context rate (e.g., 44.1k/48k)
     this.buf = [];                         // queue of Float32 subarrays (targetRate)
 
+    // Log sample rate info (helpful for debugging Bluetooth issues)
+    console.log(`[AudioWorklet] Initialized: context=${this.inRate}Hz, target=${this.targetRate}Hz`);
+    if (this.inRate !== 48000 && this.inRate !== 44100) {
+      console.warn(`[AudioWorklet] Non-standard sample rate detected (${this.inRate}Hz). This may indicate Bluetooth audio.`);
+    }
+    if (this.inRate !== this.targetRate) {
+      console.log(`[AudioWorklet] Resampling enabled: ${this.inRate}Hz → ${this.targetRate}Hz (ratio: ${(this.inRate/this.targetRate).toFixed(2)})`);
+    }
+
     // Audio level meter (UI feedback @ ~60 fps)
     this.levelN = 128;
     this.levelBuf = new Float32Array(this.levelN);

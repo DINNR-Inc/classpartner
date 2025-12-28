@@ -180,6 +180,7 @@ contextBridge.exposeInMainWorld("transcriptStorage", {
   saveClass: (payload) => ipcRenderer.invoke("storage:classes:save", payload),
   deleteClass: (classId) => ipcRenderer.invoke("storage:classes:delete", classId),
   archiveClass: (classId, archived) => ipcRenderer.invoke("storage:classes:archive", { classId, archived }),
+  setActiveClass: (classId) => ipcRenderer.invoke("storage:classes:set-active", classId),
   listTranscriptions: (opts) => ipcRenderer.invoke("storage:transcriptions:list", opts),
   saveTranscription: (payload) => ipcRenderer.invoke("storage:transcriptions:save", payload),
   getTranscription: (id) => ipcRenderer.invoke("storage:transcriptions:get", id),

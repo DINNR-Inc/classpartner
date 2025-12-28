@@ -37,6 +37,7 @@ function App() {
   const {
     isRecording,
     micGain,
+    sampleRateWarning,
     startRecording,
     stopRecording,
     updateMicGain,
@@ -124,6 +125,7 @@ function App() {
         isMuted={isMuted}
         onMutedChange={setIsMuted}
         onRecordToggle={handleRecordToggle}
+        sampleRateWarning={sampleRateWarning}
       />
 
       {/* Main Content */}

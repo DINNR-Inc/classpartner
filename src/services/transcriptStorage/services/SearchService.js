@@ -43,11 +43,11 @@ class SearchService {
    */
   searchSimilar(sessionId, queryEmbedding, limit = 10, excludeIds = []) {
     // Load segments with embeddings from this session
+    // Note: No LIMIT to ensure ALL segments are searchable (even in 2-hour+ lectures)
     const segments = this.db.prepare(`
       SELECT * FROM segments
       WHERE sessionId = ? AND embedding IS NOT NULL
       ORDER BY timestamp DESC
-      LIMIT 1000
     `).all(sessionId);
 
     if (segments.length === 0) {

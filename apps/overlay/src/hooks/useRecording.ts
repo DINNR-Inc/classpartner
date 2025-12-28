@@ -1,6 +1,31 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 
-// Browser AudioService implementation (from original renderer.js)
+/**
+ * Browser AudioService implementation with anti-aliased audio resampling
+ *
+ * **Resampling Approach:**
+ * Uses windowed-sinc FIR low-pass filter to prevent aliasing during downsampling.
+ *
+ * - **Why anti-aliasing is needed:** When downsampling (e.g., 48kHz → 16kHz), frequencies
+ *   above the new Nyquist rate (8kHz) will alias into lower frequencies, causing artifacts.
+ *
+ * - **Implementation:** Before downsampling, applies a windowed-sinc FIR filter with:
+ *   - Cutoff at new Nyquist frequency (0.5 / ratio)
+ *   - Hamming window for spectral shaping
+ *   - Kernel size adapts to downsample ratio (larger ratio = wider filter)
+ *   - Normalized to preserve DC gain
+ *
+ * - **Performance:** Lightweight in-house solution, no external dependencies.
+ *   Filter applied only when downsampling (fromRate > toRate), bypassed for upsampling.
+ *
+ * - **Testing:** See __tests__/resampling.test.ts for validation scenarios:
+ *   - Common Bluetooth scenarios (48kHz/8kHz → 16kHz)
+ *   - Aliasing prevention verification
+ *   - Frequency preservation tests
+ *
+ * For production use with critical audio quality requirements, consider integrating
+ * a professional-grade resampler library (e.g., libsamplerate-js).
+ */
 class AudioService {
   private mediaStream: MediaStream | null = null;
   private audioContext: AudioContext | null = null;
@@ -8,6 +33,18 @@ class AudioService {
   private gainNode: GainNode | null = null;
   private processor: ScriptProcessorNode | null = null;
   private isRecording = false;
+  private actualSampleRate: number = 16000;
+  private needsResampling: boolean = false;
+
+  // Bluetooth/device change handling
+  private currentDeviceId?: string;
+  private deviceChangeHandler?: () => void;
+  private stateChangeHandler?: () => void;
+  private trackEndedHandlers: Array<{ track: MediaStreamTrack; handler: () => void }> = [];
+  private reconnectAttempts = 0;
+  private maxReconnectAttempts = 3;
+  private isReconnecting = false;
+  private reconnectDelay = 1000;
 
   async requestMicrophonePermission(): Promise<boolean> {
     try {
@@ -20,9 +57,102 @@ class AudioService {
     }
   }
 
+  /**
+   * Apply a simple FIR low-pass filter to prevent aliasing during downsampling.
+   * Uses a windowed-sinc approach with Hamming window for anti-aliasing.
+   * @param inputData Audio samples to filter
+   * @param ratio Downsample ratio (fromRate / toRate)
+   * @returns Filtered audio samples
+   */
+  private applyAntiAliasingFilter(inputData: Float32Array, ratio: number): Float32Array {
+    // Calculate filter kernel size based on downsample ratio
+    // Larger ratios need wider filters to prevent aliasing
+    const kernelSize = Math.min(Math.ceil(ratio * 8), 64) | 1; // Ensure odd size, cap at 64
+    const halfKernel = Math.floor(kernelSize / 2);
+
+    // Cutoff frequency at Nyquist of target rate (0.5 / ratio)
+    const cutoff = 0.5 / ratio;
+
+    // Build windowed-sinc FIR filter kernel with Hamming window
+    const kernel = new Float32Array(kernelSize);
+    let kernelSum = 0;
+    for (let i = 0; i < kernelSize; i++) {
+      const x = i - halfKernel;
+      // Sinc function
+      const sinc = x === 0 ? 1 : Math.sin(Math.PI * cutoff * x) / (Math.PI * cutoff * x);
+      // Hamming window
+      const window = 0.54 - 0.46 * Math.cos((2 * Math.PI * i) / (kernelSize - 1));
+      kernel[i] = sinc * window * cutoff;
+      kernelSum += kernel[i];
+    }
+
+    // Normalize kernel to preserve DC gain
+    for (let i = 0; i < kernelSize; i++) {
+      kernel[i] /= kernelSum;
+    }
+
+    // Apply convolution
+    const buffer = new ArrayBuffer(inputData.length * Float32Array.BYTES_PER_ELEMENT);
+    const filtered = new Float32Array(buffer);
+
+    for (let i = 0; i < inputData.length; i++) {
+      let sum = 0;
+      for (let j = 0; j < kernelSize; j++) {
+        const sampleIndex = i - halfKernel + j;
+        // Handle boundaries with clamping
+        const sample = inputData[Math.max(0, Math.min(sampleIndex, inputData.length - 1))] || 0;
+        sum += sample * kernel[j];
+      }
+      filtered[i] = sum;
+    }
+
+    return filtered;
+  }
+
+  /**
+   * Resample audio from one sample rate to another with anti-aliasing.
+   * Uses windowed-sinc FIR low-pass filter to prevent aliasing during downsampling,
+   * followed by linear interpolation for sample rate conversion.
+   * @param inputData Audio samples at original sample rate
+   * @param fromRate Original sample rate
+   * @param toRate Target sample rate (16000)
+   * @returns Resampled audio at target sample rate
+   */
+  private resample(inputData: Float32Array, fromRate: number, toRate: number): Float32Array {
+    if (fromRate === toRate) {
+      return inputData;
+    }
+
+    const ratio = fromRate / toRate;
+
+    // Apply anti-aliasing filter when downsampling to prevent frequency folding
+    const sourceData = ratio > 1 ? this.applyAntiAliasingFilter(inputData, ratio) : inputData;
+
+    const outputLength = Math.round(inputData.length / ratio);
+    // Create ArrayBuffer first, then Float32Array from it to ensure ArrayBuffer type
+    const buffer = new ArrayBuffer(outputLength * Float32Array.BYTES_PER_ELEMENT);
+    const output = new Float32Array(buffer);
+
+    for (let i = 0; i < outputLength; i++) {
+      const srcIndex = i * ratio;
+      const srcIndexFloor = Math.floor(srcIndex);
+      const fraction = srcIndex - srcIndexFloor;
+
+      const sample1 = sourceData[srcIndexFloor] || 0;
+      const sample2 = sourceData[Math.min(srcIndexFloor + 1, sourceData.length - 1)] || 0;
+
+      // Linear interpolation
+      output[i] = sample1 + (sample2 - sample1) * fraction;
+    }
+
+    return output;
+  }
+
 
   async startRecording(deviceId?: string, micGain: number = 1.0): Promise<boolean> {
     try {
+      this.currentDeviceId = deviceId;
+
       this.mediaStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           deviceId: deviceId ? { exact: deviceId } : undefined,
@@ -34,21 +164,52 @@ class AudioService {
         },
       });
 
+      // Bluetooth warmup: wait 200ms for device to stabilize
+      await new Promise(resolve => setTimeout(resolve, 200));
+
       // Use ScriptProcessor for audio processing
       this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)({
         sampleRate: 16000,
       });
+
+      // Detect actual sample rate (may differ from requested due to hardware constraints)
+      this.actualSampleRate = this.audioContext.sampleRate;
+      this.needsResampling = this.actualSampleRate !== 16000;
+
+      // Log audio configuration
+      if (this.needsResampling) {
+        console.warn(
+          `[AUDIO] Sample rate mismatch: requested 16000Hz, got ${this.actualSampleRate}Hz. ` +
+          `Resampling will be applied. This typically occurs with Bluetooth headphones.`
+        );
+      } else {
+        console.log(`[AUDIO] Using native sample rate: ${this.actualSampleRate}Hz`);
+      }
+
+      // Setup AudioContext state recovery (macOS suspends on Bluetooth changes)
+      this.setupAudioContextRecovery();
+
+      // Setup device change detection
+      this.setupDeviceChangeDetection();
 
       this.source = this.audioContext.createMediaStreamSource(this.mediaStream);
       this.gainNode = this.audioContext.createGain();
       this.gainNode.gain.value = micGain;
       this.processor = this.audioContext.createScriptProcessor(1024, 1, 1);
 
+      // Setup track ended handlers (for device disconnection)
+      this.setupTrackEndedHandlers();
+
       this.processor.onaudioprocess = (event) => {
         const inputBuffer = event.inputBuffer;
-        const inputData = inputBuffer.getChannelData(0);
+        const rawInputData = inputBuffer.getChannelData(0);
 
-        // Convert to PCM
+        // Resample to 16kHz if needed (e.g., AirPods forcing 8kHz)
+        const inputData = this.needsResampling
+          ? this.resample(rawInputData, this.actualSampleRate, 16000)
+          : rawInputData;
+
+        // Convert to PCM16
         const pcmData = new Int16Array(inputData.length);
         for (let i = 0; i < inputData.length; i++) {
           const sample = Math.max(-1, Math.min(1, inputData[i]));
@@ -66,6 +227,7 @@ class AudioService {
       this.processor.connect(this.audioContext.destination);
 
       this.isRecording = true;
+      this.reconnectAttempts = 0; // Reset reconnect counter on successful start
       return true;
     } catch (error) {
       console.error('Failed to start recording:', error);
@@ -73,7 +235,20 @@ class AudioService {
     }
   }
 
+  getSampleRateInfo(): { actualRate: number; needsResampling: boolean } {
+    return {
+      actualRate: this.actualSampleRate,
+      needsResampling: this.needsResampling,
+    };
+  }
+
   stopRecording() {
+    this.isRecording = false;
+    this.isReconnecting = false;
+
+    // Clean up event listeners
+    this.cleanupEventListeners();
+
     if (this.processor) {
       this.processor.disconnect();
       this.processor = null;
@@ -87,6 +262,11 @@ class AudioService {
       this.gainNode = null;
     }
     if (this.audioContext && this.audioContext.state !== 'closed') {
+      // Remove state change handler before closing
+      if (this.stateChangeHandler) {
+        this.audioContext.removeEventListener('statechange', this.stateChangeHandler);
+        this.stateChangeHandler = undefined;
+      }
       this.audioContext.close();
       this.audioContext = null;
     }
@@ -94,7 +274,6 @@ class AudioService {
       this.mediaStream.getTracks().forEach(track => track.stop());
       this.mediaStream = null;
     }
-    this.isRecording = false;
   }
 
   isCurrentlyRecording(): boolean {
@@ -106,12 +285,165 @@ class AudioService {
       this.gainNode.gain.value = gain;
     }
   }
+
+  // Bluetooth/Device Change Resilience Methods
+
+  private setupAudioContextRecovery() {
+    if (!this.audioContext) return;
+
+    this.stateChangeHandler = () => {
+      console.log(`[AudioService] AudioContext state changed: ${this.audioContext?.state}`);
+
+      if (this.audioContext?.state === 'suspended') {
+        console.warn('[AudioService] AudioContext suspended, attempting to resume...');
+        this.audioContext.resume()
+          .then(() => {
+            console.log('[AudioService] AudioContext resumed successfully');
+          })
+          .catch(err => {
+            console.error('[AudioService] Failed to resume AudioContext:', err);
+          });
+      } else if (this.audioContext?.state === 'interrupted') {
+        console.warn('[AudioService] AudioContext interrupted (likely Bluetooth device change)');
+      }
+    };
+
+    this.audioContext.addEventListener('statechange', this.stateChangeHandler);
+  }
+
+  private setupDeviceChangeDetection() {
+    if (!navigator.mediaDevices) return;
+
+    this.deviceChangeHandler = async () => {
+      console.log('[AudioService] Audio device change detected');
+
+      // If we're recording, attempt reconnection
+      if (this.isRecording && !this.isReconnecting) {
+        console.log('[AudioService] Attempting to reconnect after device change...');
+        await this.handleDeviceDisconnection();
+      }
+    };
+
+    navigator.mediaDevices.addEventListener('devicechange', this.deviceChangeHandler);
+  }
+
+  private setupTrackEndedHandlers() {
+    if (!this.mediaStream) return;
+
+    this.mediaStream.getTracks().forEach(track => {
+      const handler = () => {
+        console.warn(`[AudioService] Audio track ended: ${track.label || track.id}`);
+
+        if (this.isRecording && !this.isReconnecting) {
+          console.log('[AudioService] Attempting to reconnect after track ended...');
+          this.handleDeviceDisconnection();
+        }
+      };
+
+      track.addEventListener('ended', handler);
+      this.trackEndedHandlers.push({ track, handler });
+    });
+  }
+
+  private cleanupEventListeners() {
+    // Remove device change listener
+    if (this.deviceChangeHandler && navigator.mediaDevices) {
+      navigator.mediaDevices.removeEventListener('devicechange', this.deviceChangeHandler);
+      this.deviceChangeHandler = undefined;
+    }
+
+    // Remove track ended handlers
+    this.trackEndedHandlers.forEach(({ track, handler }) => {
+      try {
+        track.removeEventListener('ended', handler);
+      } catch (e) {
+        // Track may already be stopped
+      }
+    });
+    this.trackEndedHandlers = [];
+  }
+
+  private async handleDeviceDisconnection() {
+    if (this.isReconnecting) {
+      console.log('[AudioService] Reconnection already in progress, skipping...');
+      return;
+    }
+
+    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+      console.error('[AudioService] Max reconnection attempts reached');
+      this.stopRecording();
+      return;
+    }
+
+    this.isReconnecting = true;
+    this.reconnectAttempts++;
+
+    const delay = this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1); // Exponential backoff
+    console.log(`[AudioService] Reconnecting in ${delay}ms (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
+
+    await new Promise(resolve => setTimeout(resolve, delay));
+
+    try {
+      // Save state
+      const deviceId = this.currentDeviceId;
+      const wasRecording = this.isRecording;
+      const currentGain = this.gainNode?.gain.value || 1.0;
+      this.isRecording = false;
+
+      // Clean up current resources
+      if (this.processor) {
+        this.processor.disconnect();
+        this.processor = null;
+      }
+      if (this.source) {
+        this.source.disconnect();
+        this.source = null;
+      }
+      if (this.gainNode) {
+        this.gainNode.disconnect();
+        this.gainNode = null;
+      }
+      if (this.audioContext && this.audioContext.state !== 'closed') {
+        this.audioContext.close();
+        this.audioContext = null;
+      }
+      if (this.mediaStream) {
+        this.mediaStream.getTracks().forEach(t => t.stop());
+        this.mediaStream = null;
+      }
+
+      // Attempt to restart
+      if (wasRecording) {
+        const success = await this.startRecording(deviceId, currentGain);
+
+        if (success) {
+          console.log('[AudioService] Reconnection successful');
+          this.isReconnecting = false;
+        } else {
+          throw new Error('Failed to restart recording');
+        }
+      } else {
+        this.isReconnecting = false;
+      }
+    } catch (error) {
+      console.error('[AudioService] Reconnection failed:', error);
+      this.isReconnecting = false;
+
+      // Try again if we haven't exceeded max attempts
+      if (this.reconnectAttempts < this.maxReconnectAttempts) {
+        await this.handleDeviceDisconnection();
+      } else {
+        this.stopRecording();
+      }
+    }
+  }
 }
 
 export function useRecording() {
   const [isRecording, setIsRecording] = useState(false);
   const [micGain, setMicGain] = useState(1.0);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const [sampleRateWarning, setSampleRateWarning] = useState<string | null>(null);
   const audioServiceRef = useRef<AudioService>(new AudioService());
 
   const startRecording = useCallback(async (deviceId?: string) => {
@@ -142,6 +474,16 @@ export function useRecording() {
         throw new Error('Failed to start audio recording');
       }
 
+      // Check sample rate and set warning if resampling is needed
+      const { actualRate, needsResampling } = audioServiceRef.current.getSampleRateInfo();
+      if (needsResampling && actualRate < 16000) {
+        const warning = `⚠️ Low audio quality detected (${actualRate}Hz). Bluetooth headphones may reduce transcription accuracy. Consider using wired headphones for better results.`;
+        setSampleRateWarning(warning);
+        console.warn(warning);
+      } else {
+        setSampleRateWarning(null);
+      }
+
       setIsRecording(true);
       return true;
     } catch (error) {
@@ -165,6 +507,7 @@ export function useRecording() {
       }
 
       setCurrentSessionId(null);
+      setSampleRateWarning(null);
       return true;
     } catch (error) {
       console.error('Failed to stop recording:', error);
@@ -190,6 +533,7 @@ export function useRecording() {
     isRecording,
     micGain,
     currentSessionId,
+    sampleRateWarning,
     startRecording,
     stopRecording,
     updateMicGain,

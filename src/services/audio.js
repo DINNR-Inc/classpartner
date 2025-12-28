@@ -10,7 +10,16 @@ class AudioService extends EventEmitter {
     this.isRecording = false;
     this.audioLevel = 0;
     this.animationId = null;
-    this.selectedDeviceId = null; // optional: set via setter below
+    this.selectedDeviceId = null;
+
+    // Bluetooth/device change handling
+    this.deviceChangeHandler = null;
+    this.stateChangeHandler = null;
+    this.trackEndedHandlers = [];
+    this.reconnectAttempts = 0;
+    this.maxReconnectAttempts = 3;
+    this.reconnectDelay = 1000; // Start with 1 second
+    this.isReconnecting = false;
   }
 
   async requestMicrophonePermission() {
@@ -40,8 +49,25 @@ class AudioService extends EventEmitter {
         }
       });
 
+      // Bluetooth warmup: wait 200ms for device to stabilize
+      await new Promise(resolve => setTimeout(resolve, 200));
+
       // 2) AudioContext (worklet will resample to 16 kHz)
       this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+      // Log sample rate info (helpful for debugging Bluetooth issues)
+      console.log(`[AudioService] AudioContext sample rate: ${this.audioContext.sampleRate}Hz`);
+      if (this.audioContext.sampleRate !== 48000 && this.audioContext.sampleRate !== 44100) {
+        console.warn(`[AudioService] Non-standard sample rate detected (${this.audioContext.sampleRate}Hz). This may indicate Bluetooth audio.`);
+        this.emit('bluetooth-detected', this.audioContext.sampleRate);
+      }
+
+      // Setup AudioContext state recovery (macOS suspends on Bluetooth changes)
+      this.setupAudioContextRecovery();
+
+      // Setup device change detection
+      this.setupDeviceChangeDetection();
+
       const source = this.audioContext.createMediaStreamSource(this.mediaStream);
 
       // 3) Load processor and create node
@@ -66,6 +92,9 @@ class AudioService extends EventEmitter {
       source.connect(this.analyser);
       // Worklet output is not routed to speakers; no need to connect to destination
 
+      // Setup track ended handlers (for device disconnection)
+      this.setupTrackEndedHandlers();
+
       // 5) Stream PCM Int16 buffers to main
       this.workletNode.port.onmessage = (e) => {
         const { type, payload } = e.data || {};
@@ -77,6 +106,7 @@ class AudioService extends EventEmitter {
       };
 
       this.isRecording = true;
+      this.reconnectAttempts = 0; // Reset reconnect counter on successful start
       this.monitorAudioLevel();
       this.emit('recording-started');
       console.log('Audio recording (PCM16) started');
@@ -110,6 +140,10 @@ class AudioService extends EventEmitter {
     if (!this.isRecording) return false;
     try {
       this.isRecording = false;
+      this.isReconnecting = false;
+
+      // Clean up event listeners
+      this.cleanupEventListeners();
 
       if (this.animationId) {
         cancelAnimationFrame(this.animationId);
@@ -125,6 +159,11 @@ class AudioService extends EventEmitter {
         this.mediaStream = null;
       }
       if (this.audioContext && this.audioContext.state !== 'closed') {
+        // Remove state change handler before closing
+        if (this.stateChangeHandler) {
+          this.audioContext.removeEventListener('statechange', this.stateChangeHandler);
+          this.stateChangeHandler = null;
+        }
         await this.audioContext.close();
       }
       this.audioContext = null;
@@ -168,6 +207,168 @@ class AudioService extends EventEmitter {
 
   setInputDevice(deviceId) {
     this.selectedDeviceId = deviceId || null;
+  }
+
+  // Bluetooth/Device Change Resilience Methods
+
+  setupAudioContextRecovery() {
+    if (!this.audioContext) return;
+
+    this.stateChangeHandler = () => {
+      // Capture audioContext locally to avoid race conditions if it's nulled during cleanup
+      const ctx = this.audioContext;
+      if (!ctx) return;
+
+      console.log(`[AudioService] AudioContext state changed: ${ctx.state}`);
+
+      if (ctx.state === 'suspended') {
+        console.warn('[AudioService] AudioContext suspended, attempting to resume...');
+        ctx.resume()
+          .then(() => {
+            console.log('[AudioService] AudioContext resumed successfully');
+            this.emit('context-resumed');
+          })
+          .catch(err => {
+            console.error('[AudioService] Failed to resume AudioContext:', err);
+            this.emit('context-resume-failed', err);
+          });
+      } else if (ctx.state === 'interrupted') {
+        console.warn('[AudioService] AudioContext interrupted (likely Bluetooth device change)');
+        this.emit('context-interrupted');
+      }
+    };
+
+    this.audioContext.addEventListener('statechange', this.stateChangeHandler);
+  }
+
+  setupDeviceChangeDetection() {
+    if (!navigator.mediaDevices) return;
+
+    this.deviceChangeHandler = async () => {
+      console.log('[AudioService] Audio device change detected');
+      this.emit('device-changed');
+
+      // If we're recording and a device was selected, attempt reconnection
+      if (this.isRecording && !this.isReconnecting) {
+        console.log('[AudioService] Attempting to reconnect after device change...');
+        await this.handleDeviceDisconnection();
+      }
+    };
+
+    navigator.mediaDevices.addEventListener('devicechange', this.deviceChangeHandler);
+  }
+
+  setupTrackEndedHandlers() {
+    if (!this.mediaStream) return;
+
+    this.mediaStream.getTracks().forEach(track => {
+      const handler = () => {
+        console.warn(`[AudioService] Audio track ended: ${track.label || track.id}`);
+        this.emit('track-ended', track);
+
+        if (this.isRecording && !this.isReconnecting) {
+          console.log('[AudioService] Attempting to reconnect after track ended...');
+          this.handleDeviceDisconnection();
+        }
+      };
+
+      track.addEventListener('ended', handler);
+      this.trackEndedHandlers.push({ track, handler });
+    });
+  }
+
+  cleanupEventListeners() {
+    // Remove device change listener
+    if (this.deviceChangeHandler && navigator.mediaDevices) {
+      navigator.mediaDevices.removeEventListener('devicechange', this.deviceChangeHandler);
+      this.deviceChangeHandler = null;
+    }
+
+    // Remove track ended handlers
+    this.trackEndedHandlers.forEach(({ track, handler }) => {
+      try {
+        track.removeEventListener('ended', handler);
+      } catch (e) {
+        // Track may already be stopped
+      }
+    });
+    this.trackEndedHandlers = [];
+  }
+
+  async handleDeviceDisconnection() {
+    if (this.isReconnecting) {
+      console.log('[AudioService] Reconnection already in progress, skipping...');
+      return;
+    }
+
+    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+      console.error('[AudioService] Max reconnection attempts reached');
+      this.emit('reconnect-failed', new Error('Maximum reconnection attempts exceeded'));
+      await this.stopRecording();
+      return;
+    }
+
+    this.isReconnecting = true;
+    this.reconnectAttempts++;
+
+    const delay = this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1); // Exponential backoff
+    console.log(`[AudioService] Reconnecting in ${delay}ms (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
+
+    this.emit('reconnecting', { attempt: this.reconnectAttempts, delay });
+
+    await new Promise(resolve => setTimeout(resolve, delay));
+
+    try {
+      // Stop current recording without emitting events
+      const wasRecording = this.isRecording;
+      this.isRecording = false;
+
+      // Clean up current resources
+      if (this.workletNode) {
+        try { this.workletNode.port.postMessage({ type: 'stop' }); } catch {}
+        this.workletNode.disconnect();
+        this.workletNode = null;
+      }
+      if (this.mediaStream) {
+        this.mediaStream.getTracks().forEach(t => t.stop());
+        this.mediaStream = null;
+      }
+      if (this.audioContext && this.audioContext.state !== 'closed') {
+        // Remove state change handler before closing to prevent handler firing during/after close
+        if (this.stateChangeHandler) {
+          this.audioContext.removeEventListener('statechange', this.stateChangeHandler);
+          this.stateChangeHandler = null;
+        }
+        await this.audioContext.close();
+        this.audioContext = null;
+      }
+
+      // Attempt to restart
+      if (wasRecording) {
+        const success = await this.startRecording();
+
+        if (success) {
+          console.log('[AudioService] Reconnection successful');
+          this.emit('reconnected');
+          this.isReconnecting = false;
+        } else {
+          throw new Error('Failed to restart recording');
+        }
+      } else {
+        this.isReconnecting = false;
+      }
+    } catch (error) {
+      console.error('[AudioService] Reconnection failed:', error);
+      this.isReconnecting = false;
+
+      // Try again if we haven't exceeded max attempts
+      if (this.reconnectAttempts < this.maxReconnectAttempts) {
+        await this.handleDeviceDisconnection();
+      } else {
+        this.emit('reconnect-failed', error);
+        await this.stopRecording();
+      }
+    }
   }
 
   destroy() {
