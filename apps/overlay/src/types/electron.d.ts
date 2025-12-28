@@ -58,6 +58,7 @@ declare global {
       availability: () => Promise<{ configured: boolean; provider?: string }>;
       selftest: () => Promise<{ success: boolean; error?: string; message?: string }>;
       lostRecap: (payload: any) => Promise<{ success: boolean; result?: string; error?: string }>;
+      cleanupTranscript: (text: string) => Promise<{ success: boolean; result?: string; error?: string }>;
       onUpdate: (callback: (payload: AIUpdate) => void) => void;
       onLog: (callback: (logData: any) => void) => void;
       onError: (callback: (errorData: any) => void) => void;

@@ -183,22 +183,22 @@ ${text}`;
 function createProvider(cfg) {
   const p = (cfg && cfg.provider) || process.env.AI_PROVIDER || 'hybrid-gemini';
   switch (p) {
-    case 'openai':            return openAIProvider(cfg || {});
-    case 'openrouter':        return openRouterProvider(cfg || {});
-    case 'gemini':            return geminiProvider(cfg || {});
-    case 'local-emb':         return xenovaEmbeddingsProvider();
-    case 'hybrid-openai':     return hybridOpenAI(cfg || {});     // OpenAI chat + Xenova emb
+    case 'openai': return openAIProvider(cfg || {});
+    case 'openrouter': return openRouterProvider(cfg || {});
+    case 'gemini': return geminiProvider(cfg || {});
+    case 'local-emb': return xenovaEmbeddingsProvider();
+    case 'hybrid-openai': return hybridOpenAI(cfg || {});     // OpenAI chat + Xenova emb
     case 'hybrid-openrouter': return hybridOpenRouter(cfg || {}); // OpenRouter chat + Xenova emb
-    case 'hybrid-gemini':     return hybridGemini(cfg || {});     // Gemini chat + Xenova emb
-    default:                  return noopProvider();
+    case 'hybrid-gemini': return hybridGemini(cfg || {});     // Gemini chat + Xenova emb
+    default: return noopProvider();
   }
 }
 
 /* ---------------- OpenAI (chat only) ---------------- */
 function openAIProvider(cfg) {
   const baseUrl = cfg.baseUrl || 'https://api.openai.com/v1';
-  const apiKey  = cfg.apiKey  || process.env.OPENAI_API_KEY;
-  const model   = cfg.model   || 'gpt-4o-mini';
+  const apiKey = cfg.apiKey || process.env.OPENAI_API_KEY;
+  const model = cfg.model || 'gpt-4o-mini';
   if (!apiKey) throw new Error('OpenAI API key missing');
 
   async function chat(messages, opts = {}) {
@@ -219,7 +219,7 @@ function openAIProvider(cfg) {
     (await chat(
       [
         { role: 'system', content: buildSummarySystemPrompt(context) },
-        { role: 'user',   content: `Summarize clearly in <=1 short paragraph:\n\n${text}` },
+        { role: 'user', content: `Summarize clearly in <=1 short paragraph:\n\n${text}` },
       ],
       { temperature: 0.2 }
     )).trim();
@@ -229,7 +229,7 @@ function openAIProvider(cfg) {
     const content = await chat(
       [
         { role: 'system', content: 'Return only JSON action items.' },
-        { role: 'user',   content: buildActionsPrompt(text, context) }
+        { role: 'user', content: buildActionsPrompt(text, context) }
       ],
       { response_format: { type: 'json_object' }, temperature: 0.0 }
     );
@@ -241,7 +241,7 @@ function openAIProvider(cfg) {
     const content = await chat(
       [
         { role: 'system', content: 'Return only JSON keywords.' },
-        { role: 'user',   content: buildKeywordsPrompt(text, context) }
+        { role: 'user', content: buildKeywordsPrompt(text, context) }
       ],
       { response_format: { type: 'json_object' }, temperature: 0.0 }
     );
@@ -266,10 +266,10 @@ function openAIProvider(cfg) {
 /* ---------------- OpenRouter (chat only) ---------------- */
 function openRouterProvider(cfg) {
   const baseUrl = cfg.baseUrl || process.env.OPENROUTER_BASE || 'https://openrouter.ai/api/v1';
-  const apiKey  = cfg.apiKey  || process.env.OPENROUTER_API_KEY;
-  const model   = cfg.model   || process.env.OPENROUTER_MODEL || 'meta/llama-3.1-8b-instruct';
+  const apiKey = cfg.apiKey || process.env.OPENROUTER_API_KEY;
+  const model = cfg.model || process.env.OPENROUTER_MODEL || 'meta/llama-3.1-8b-instruct';
   const referer = cfg.referer || process.env.OPENROUTER_REFERER || 'http://localhost';
-  const title   = cfg.title   || process.env.OPENROUTER_TITLE || 'Classroom Assistant';
+  const title = cfg.title || process.env.OPENROUTER_TITLE || 'Classroom Assistant';
   if (!apiKey) throw new Error('OpenRouter API key missing');
 
   async function chat(messages, opts = {}) {
@@ -292,7 +292,7 @@ function openRouterProvider(cfg) {
     (await chat(
       [
         { role: 'system', content: buildSummarySystemPrompt(context) },
-        { role: 'user',   content: `Summarize clearly in <=1 short paragraph:\n\n${text}` },
+        { role: 'user', content: `Summarize clearly in <=1 short paragraph:\n\n${text}` },
       ],
       { temperature: 0.2 }
     )).trim();
@@ -302,7 +302,7 @@ function openRouterProvider(cfg) {
     const content = await chat(
       [
         { role: 'system', content: 'Return only JSON action items.' },
-        { role: 'user',   content: buildActionsPrompt(text, context) }
+        { role: 'user', content: buildActionsPrompt(text, context) }
       ],
       { temperature: 0.0 }
     );
@@ -314,7 +314,7 @@ function openRouterProvider(cfg) {
     const content = await chat(
       [
         { role: 'system', content: 'Return only JSON keywords.' },
-        { role: 'user',   content: buildKeywordsPrompt(text, context) }
+        { role: 'user', content: buildKeywordsPrompt(text, context) }
       ],
       { temperature: 0.0 }
     );
@@ -443,9 +443,9 @@ function geminiProvider(cfg) {
 }
 
 /* ---------------- Hybrids ---------------- */
-function hybridOpenAI(cfg)      { return combine(xenovaEmbeddingsProvider(), openAIProvider(cfg)); }
-function hybridOpenRouter(cfg)  { return combine(xenovaEmbeddingsProvider(), openRouterProvider(cfg)); }
-function hybridGemini(cfg)      { return combine(xenovaEmbeddingsProvider(), geminiProvider(cfg)); }
+function hybridOpenAI(cfg) { return combine(xenovaEmbeddingsProvider(), openAIProvider(cfg)); }
+function hybridOpenRouter(cfg) { return combine(xenovaEmbeddingsProvider(), openRouterProvider(cfg)); }
+function hybridGemini(cfg) { return combine(xenovaEmbeddingsProvider(), geminiProvider(cfg)); }
 
 function combine(emb, llm) {
   return {
@@ -470,4 +470,76 @@ function noopProvider() {
   };
 }
 
-module.exports = { createProvider };
+/* ---------------- Dedicated Transcript Cleanup (Lightweight Model) ---------------- */
+/**
+ * Uses a fast, cheap model (MiniMax via OpenRouter) specifically for transcript cleanup.
+ * Only fixes spelling, grammar, and adds markdown formatting - does NOT summarize.
+ */
+async function cleanupTranscript(rawText) {
+  const baseUrl = process.env.OPENROUTER_BASE || 'https://openrouter.ai/api/v1';
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  // Use MiniMax for fast, cheap cleanup - fallback to Llama if not available
+  const model = process.env.CLEANUP_MODEL || 'minimax/minimax-m2.1';
+  const referer = process.env.OPENROUTER_REFERER || 'http://localhost';
+  const title = 'ClassPartner Transcript Cleanup';
+
+  if (!apiKey) {
+    console.warn('[CLEANUP] OpenRouter API key not configured, returning raw text');
+    return { success: false, result: rawText, error: 'API key not configured' };
+  }
+
+  const systemPrompt = `You are a transcript formatter. Your ONLY job is to:
+1. Fix spelling mistakes
+2. Fix grammar errors  
+3. Add proper punctuation
+4. Format technical terms, code, and math using markdown:
+   - Use **bold** for key terms and important concepts
+   - Use \`inline code\` for code snippets, function names, variables
+   - Use proper math notation where applicable
+
+CRITICAL RULES:
+- DO NOT summarize or shorten the text
+- DO NOT change the meaning
+- DO NOT add or remove information  
+- DO NOT add headers or bullet points
+- Keep the EXACT same content, just cleaned up
+- Return ONLY the formatted text, nothing else`;
+
+  try {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': referer,
+        'X-Title': title,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: rawText },
+        ],
+        temperature: 0.1, // Low temperature for consistent output
+      }),
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      console.error(`[CLEANUP] OpenRouter error ${res.status}:`, errorText);
+      return { success: false, result: rawText, error: `API error: ${res.status}` };
+    }
+
+    const data = await res.json();
+    const cleanedText = data?.choices?.[0]?.message?.content?.trim() || rawText;
+
+    console.log(`[CLEANUP] Processed ${rawText.length} chars -> ${cleanedText.length} chars`);
+    return { success: true, result: cleanedText };
+  } catch (error) {
+    console.error('[CLEANUP] Failed:', error.message);
+    return { success: false, result: rawText, error: error.message };
+  }
+}
+
+module.exports = { createProvider, cleanupTranscript };
+

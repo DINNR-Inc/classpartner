@@ -1,5 +1,30 @@
 @import "tailwindcss";
 
+/* Work Sans Font for headers */
+@font-face {
+  font-family: 'Work Sans';
+  src: url('/fonts/WorkSans-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Work Sans';
+  src: url('/fonts/WorkSans-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Work Sans';
+  src: url('/fonts/WorkSans-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   :root {
     /* Shadcn OKLCH variables matching dashboard */
@@ -26,6 +51,7 @@
 
     /* Overlay-specific variables */
     --cp-font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --cp-heading-font: 'Work Sans', Inter, sans-serif;
     --cp-background-opacity: 0.94;
     --cp-surface-opacity: 0.96;
     --cp-surface-muted-opacity: 0.92;
@@ -90,5 +116,10 @@
 
   .no-drag {
     -webkit-app-region: no-drag;
+  }
+
+  /* Heading font utility */
+  .font-heading {
+    font-family: var(--cp-heading-font);
   }
 }
