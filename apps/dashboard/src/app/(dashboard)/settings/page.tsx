@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Color from "color";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -14,84 +15,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import {
+  ColorPicker,
+  ColorPickerSelection,
+  ColorPickerHue,
+} from "@/components/kibo-ui/color-picker";
 import { useSettings } from "@/lib/settings/provider";
 
 const HEX_COLOR_REGEX = /^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
-const DEFAULT_HUE = 220;
-
-function normalizeFullHex(value: string): string | null {
-  if (!HEX_COLOR_REGEX.test(value)) return null;
-  if (value.length === 4) {
-    const r = value[1];
-    const g = value[2];
-    const b = value[3];
-    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
-  }
-  return `#${value.slice(1).toLowerCase()}`;
-}
-
-function hexToHue(value: string): number | null {
-  const normalized = normalizeFullHex(value);
-  if (!normalized) return null;
-  const r = parseInt(normalized.slice(1, 3), 16) / 255;
-  const g = parseInt(normalized.slice(3, 5), 16) / 255;
-  const b = parseInt(normalized.slice(5, 7), 16) / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const delta = max - min;
-  if (delta === 0) return 0;
-  let hue = 0;
-  switch (max) {
-    case r:
-      hue = ((g - b) / delta) % 6;
-      break;
-    case g:
-      hue = (b - r) / delta + 2;
-      break;
-    default:
-      hue = (r - g) / delta + 4;
-      break;
-  }
-  hue *= 60;
-  if (hue < 0) hue += 360;
-  return Math.round(hue);
-}
-
-function hueToHex(hue: number, saturation = 0.78, lightness = 0.55): string {
-  const normalizedHue = ((hue % 360) + 360) % 360;
-  const c = (1 - Math.abs(2 * lightness - 1)) * saturation;
-  const x = c * (1 - Math.abs(((normalizedHue / 60) % 2) - 1));
-  const m = lightness - c / 2;
-  let r1 = 0, g1 = 0, b1 = 0;
-  if (normalizedHue < 60) {
-    r1 = c;
-    g1 = x;
-  } else if (normalizedHue < 120) {
-    r1 = x;
-    g1 = c;
-  } else if (normalizedHue < 180) {
-    g1 = c;
-    b1 = x;
-  } else if (normalizedHue < 240) {
-    g1 = x;
-    b1 = c;
-  } else if (normalizedHue < 300) {
-    r1 = x;
-    b1 = c;
-  } else {
-    r1 = c;
-    b1 = x;
-  }
-  const toHex = (value: number) => {
-    return Math.round((value + m) * 255)
-      .toString(16)
-      .padStart(2, "0");
-  };
-  return `#${toHex(r1)}${toHex(g1)}${toHex(b1)}`;
-}
 
 export default function SettingsPage() {
-  const { settings, updateSettings } = useSettings();
+  const { settings, updateSettings, isLoading } = useSettings();
   const [isMounted, setIsMounted] = React.useState(false);
 
   // Prevent hydration mismatch
@@ -108,27 +42,22 @@ export default function SettingsPage() {
 
   const isAccentHexValid = HEX_COLOR_REGEX.test(settings.accentHex?.trim() ?? "");
 
-  const accentHue = React.useMemo(
-    () => hexToHue(settings.accentHex?.trim() ?? "#3b82f6") ?? DEFAULT_HUE,
-    [settings.accentHex]
-  );
-
   const accentPreview = React.useMemo(
-    () => (isAccentHexValid ? settings.accentHex.trim() : hueToHex(accentHue)),
-    [settings.accentHex, accentHue, isAccentHexValid]
+    () => (isAccentHexValid ? settings.accentHex.trim() : "#3b82f6"),
+    [settings.accentHex, isAccentHexValid]
   );
 
-  const handleAccentHueChange = React.useCallback(
-    (values: number[]) => {
-      const hue = values[0] ?? 0;
-      const nextHex = hueToHex(hue);
-      update("accentHex", nextHex);
-    },
-    [update]
-  );
+  const handleCustomColorChange = React.useCallback((value: unknown) => {
+    // value is [r, g, b, a] array from the color picker
+    const rgba = value as number[];
+    if (Array.isArray(rgba) && rgba.length >= 3) {
+      const hex = Color.rgb(rgba[0], rgba[1], rgba[2]).hex();
+      update("accentHex", hex);
+    }
+  }, [update]);
 
-  // Prevent hydration mismatch by not rendering until mounted
-  if (!isMounted) {
+  // Prevent hydration mismatch and wait for settings to load
+  if (!isMounted || isLoading) {
     return null;
   }
 
@@ -182,38 +111,39 @@ export default function SettingsPage() {
             <div className="flex items-start justify-between py-4 border-b border-border">
               <div className="flex-1">
                 <Label htmlFor="accent" className="text-sm font-normal">Accent colour</Label>
-                <p className="text-xs text-muted-foreground mt-0.5">Use the slider or enter a HEX value.</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Pick a custom colour or enter a HEX value.</p>
               </div>
               <div className="flex-1 max-w-md space-y-3">
-                <div className="flex items-center gap-3">
-                  <Slider
-                    id="accent-hue"
-                    value={[accentHue]}
-                    min={0}
-                    max={360}
-                    step={1}
-                    onValueChange={handleAccentHueChange}
-                    aria-label="Accent hue"
-                    className="hue-slider flex-1"
-                  />
-                  <span
-                    className="size-8 rounded-md border border-border shadow-sm flex-shrink-0"
+                {/* Hex Input */}
+                <div className="flex items-center gap-2">
+                  <div
+                    className="w-10 h-10 rounded-lg shrink-0 border border-border"
                     style={{ backgroundColor: accentPreview }}
-                    aria-label="Current accent preview"
+                  />
+                  <Input
+                    id="accent"
+                    value={settings.accentHex}
+                    onChange={(e) => update("accentHex", e.target.value)}
+                    placeholder="#3B82F6"
+                    className="font-mono text-sm h-10 rounded-xl"
+                    maxLength={7}
                   />
                 </div>
-                <Input
-                  id="accent"
-                  value={settings.accentHex}
-                  onChange={(e) => update("accentHex", e.target.value)}
-                  placeholder="#3b82f6"
-                  pattern="^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$"
-                  title="Enter a valid 3- or 6-digit hex colour (e.g., #3b82f6)"
-                  className="font-mono rounded-xl"
-                />
                 {!isAccentHexValid && (
                   <p className="text-xs text-destructive">Enter a valid hex colour such as #3b82f6.</p>
                 )}
+
+                {/* Custom Color Picker */}
+                <div className="p-2 -mx-2">
+                  <ColorPicker
+                    defaultValue={accentPreview}
+                    onChange={handleCustomColorChange as (value: Parameters<typeof Color.rgb>[0]) => void}
+                    className="gap-3"
+                  >
+                    <ColorPickerSelection className="h-32 rounded-xl" />
+                    <ColorPickerHue className="mt-2" />
+                  </ColorPicker>
+                </div>
               </div>
             </div>
 

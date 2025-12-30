@@ -430,7 +430,6 @@ export function AppearanceEditor({
                                         {/* Custom Color Picker */}
                                         <div className="p-2 -mx-2 overflow-visible">
                                             <ColorPicker
-                                                key={showCustomPicker ? 'open' : 'closed'}
                                                 defaultValue={selectedColor}
                                                 onChange={handleCustomColorChange as (value: Parameters<typeof Color.rgb>[0]) => void}
                                                 className="gap-3"
