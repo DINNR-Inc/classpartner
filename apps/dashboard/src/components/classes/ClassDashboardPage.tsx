@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useClasses } from "@/lib/classes/provider";
 import { useDashboardData, type TranscriptionRecord } from "@/lib/dashboard/provider";
+import { useTranscriptionLauncher } from "@/lib/transcription/use-launcher";
 
 import type { ClassDashboardDetail } from "@/lib/types/class-dashboard";
 
@@ -68,10 +69,10 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
-  // New Transcription State
-  const [newTranscriptionDialogOpen, setNewTranscriptionDialogOpen] = React.useState(false);
-  const [transcriptionName, setTranscriptionName] = React.useState("");
-  const [isCreating, setIsCreating] = React.useState(false);
+  // Transcription Launcher
+  const { launch, dialog: launcherDialog, launching } = useTranscriptionLauncher({
+    defaultClassId: detail.classInfo.id,
+  });
 
   // Archive/Delete State
   const [archiveDialogOpen, setArchiveDialogOpen] = React.useState(false);
@@ -79,39 +80,9 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
   const [archiveBusy, setArchiveBusy] = React.useState(false);
   const [deleteClassBusy, setDeleteClassBusy] = React.useState(false);
 
-  const handleNewTranscription = () => {
-    setTranscriptionName("");
-    setNewTranscriptionDialogOpen(true);
-  };
-
-  const createTranscription = async () => {
-    if (!transcriptionName.trim()) return;
-    setIsCreating(true);
-    try {
-      // Simulate processing delay
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      addTranscription({
-        classId: detail.classInfo.id,
-        title: transcriptionName.trim(),
-        createdAt: new Date().toISOString(),
-        status: "in-progress",
-        durationMinutes: 0,
-        summary: "New transcription created...",
-        wordCount: 0,
-      });
-
-      setNewTranscriptionDialogOpen(false);
-      setTranscriptionName("");
-      // Switch to sessions tab
-      handleTabChange("sessions");
-    } catch (error) {
-      console.error("Creation failed", error);
-      alert("Failed to create transcription");
-    } finally {
-      setIsCreating(false);
-    }
-  };
+  // Delete Transcription State
+  const [deleteTranscriptionDialogOpen, setDeleteTranscriptionDialogOpen] = React.useState(false);
+  const [transcriptionToDelete, setTranscriptionToDelete] = React.useState<TranscriptionRecord | null>(null);
 
   // Session Handlers
   const handleRenameSession = React.useCallback((record: TranscriptionRecord) => {
@@ -134,10 +105,17 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
   }, [transcriptions, addTranscription]);
 
   const handleDeleteSession = React.useCallback((record: TranscriptionRecord) => {
-    if (confirm(`Are you sure you want to delete "${record.title}"?`)) {
-      deleteTranscription(record.id);
+    setTranscriptionToDelete(record);
+    setDeleteTranscriptionDialogOpen(true);
+  }, []);
+
+  const confirmDeleteTranscription = React.useCallback(() => {
+    if (transcriptionToDelete) {
+      deleteTranscription(transcriptionToDelete.id);
+      setDeleteTranscriptionDialogOpen(false);
+      setTranscriptionToDelete(null);
     }
-  }, [deleteTranscription]);
+  }, [transcriptionToDelete, deleteTranscription]);
 
   // Settings Handlers
   const openArchiveDialog = () => setArchiveDialogOpen(true);
@@ -249,9 +227,10 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
                 size="sm"
                 className="gap-2 rounded-full shadow-sm hover:opacity-90 transition-opacity"
                 style={{ backgroundColor: detail.classInfo.colour, color: '#ffffff' }}
-                onClick={handleNewTranscription}
+                onClick={launch}
+                disabled={launching}
               >
-                <Mic className="h-4 w-4" />
+                {launching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
                 New Transcription
               </Button>
               <DropdownMenu>
@@ -346,48 +325,8 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
           </div>
         </div>
 
-        {/* New Transcription Dialog */}
-        <Dialog open={newTranscriptionDialogOpen} onOpenChange={setNewTranscriptionDialogOpen}>
-          <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-              <DialogTitle>Create New Transcription</DialogTitle>
-              <DialogDescription>
-                Enter a name for your new transcription session.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid gap-2">
-                <Label htmlFor="transcription-name">Transcription Name</Label>
-                <Input
-                  id="transcription-name"
-                  placeholder="e.g., Lecture 5 - Introduction to React"
-                  value={transcriptionName}
-                  onChange={(e) => setTranscriptionName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && transcriptionName.trim()) {
-                      createTranscription();
-                    }
-                  }}
-                  autoFocus
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setNewTranscriptionDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button
-                onClick={createTranscription}
-                disabled={isCreating || !transcriptionName.trim()}
-                style={{ backgroundColor: detail.classInfo.colour, color: '#ffffff' }}
-                className="hover:opacity-90 transition-opacity"
-              >
-                {isCreating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Create Transcription
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {/* Transcription Launcher Dialog */}
+        {launcherDialog}
 
         {/* Archive / Delete Alerts */}
         <AlertDialog open={archiveDialogOpen} onOpenChange={setArchiveDialogOpen}>
@@ -416,6 +355,21 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction onClick={handleDeleteClass} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog open={deleteTranscriptionDialogOpen} onOpenChange={setDeleteTranscriptionDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="text-destructive">Delete this transcription?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action cannot be undone. This will permanently delete &quot;{transcriptionToDelete?.title}&quot; and all associated data.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={confirmDeleteTranscription} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
