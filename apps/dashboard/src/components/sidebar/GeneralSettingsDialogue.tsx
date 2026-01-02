@@ -292,17 +292,20 @@ export default function GeneralSettingsDialog() {
                     <div className="space-y-1">
                       <Label>Window transparency</Label>
                       <p className="text-xs text-muted-foreground">
-                        0% is opaque, 100% is fully transparent.
+                        Adjust how transparent the overlay window appears. Current: {Math.round((localSettings.transparency / 50) * 100)}%
                       </p>
                     </div>
-                    <div className="text-sm tabular-nums">{localSettings.transparency}%</div>
                   </div>
                   <Slider
-                    value={[localSettings.transparency]}
+                    value={[Math.round((localSettings.transparency / 50) * 100)]}
                     min={0}
                     max={100}
                     step={1}
-                    onValueChange={(v) => update("transparency", v[0] ?? 0)}
+                    onValueChange={(v) => {
+                      const sliderValue = v[0] ?? 0;
+                      const actualTransparency = Math.round((sliderValue / 100) * 50);
+                      update("transparency", actualTransparency);
+                    }}
                   />
                 </div>
               </div>
