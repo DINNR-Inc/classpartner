@@ -15,7 +15,8 @@
       "Bash(npm run build:*)",
       "Bash(cd /Users/karthiksivasubramanian/Documents/Classpartner\\ V2/classpartner/apps/dashboard && npm run clean:*)",
       "mcp__ide__getDiagnostics",
-      "Bash(cd:*)"
+      "Bash(cd:*)",
+      "Bash(npx tsc:*)"
     ]
   },
   "enabledMcpjsonServers": [

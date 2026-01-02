@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, FileText, Loader2, MoreVertical, Settings2, Upload } from "lucide-react";
+import { ArrowRight, FileText, Loader2, Mic, MoreVertical, Settings2 } from "lucide-react";
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -67,11 +68,10 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
-  // Upload Audio State
-  const [uploadDialogOpen, setUploadDialogOpen] = React.useState(false);
-  const [uploadFile, setUploadFile] = React.useState<File | null>(null);
-  const [uploadLanguage, setUploadLanguage] = React.useState("en");
-  const [isUploading, setIsUploading] = React.useState(false);
+  // New Transcription State
+  const [newTranscriptionDialogOpen, setNewTranscriptionDialogOpen] = React.useState(false);
+  const [transcriptionName, setTranscriptionName] = React.useState("");
+  const [isCreating, setIsCreating] = React.useState(false);
 
   // Archive/Delete State
   const [archiveDialogOpen, setArchiveDialogOpen] = React.useState(false);
@@ -79,44 +79,37 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
   const [archiveBusy, setArchiveBusy] = React.useState(false);
   const [deleteClassBusy, setDeleteClassBusy] = React.useState(false);
 
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const handleUploadAudio = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      setUploadFile(file);
-      setUploadDialogOpen(true);
-      // Reset input
-      event.target.value = "";
-    }
+  const handleNewTranscription = () => {
+    setTranscriptionName("");
+    setNewTranscriptionDialogOpen(true);
   };
 
-  const startUpload = async () => {
-    if (!uploadFile) return;
-    setIsUploading(true);
+  const createTranscription = async () => {
+    if (!transcriptionName.trim()) return;
+    setIsCreating(true);
     try {
       // Simulate processing delay
       await new Promise((resolve) => setTimeout(resolve, 1000));
 
       addTranscription({
         classId: detail.classInfo.id,
-        title: uploadFile.name.replace(/\.[^/.]+$/, ""),
+        title: transcriptionName.trim(),
         createdAt: new Date().toISOString(),
         status: "in-progress",
         durationMinutes: 0,
-        summary: "Processing uploaded file...",
+        summary: "New transcription created...",
         wordCount: 0,
       });
 
-      setUploadDialogOpen(false);
-      setUploadFile(null);
+      setNewTranscriptionDialogOpen(false);
+      setTranscriptionName("");
       // Switch to sessions tab
       handleTabChange("sessions");
     } catch (error) {
-      console.error("Upload failed", error);
-      alert("Failed to start transcription");
+      console.error("Creation failed", error);
+      alert("Failed to create transcription");
     } finally {
-      setIsUploading(false);
+      setIsCreating(false);
     }
   };
 
@@ -252,21 +245,14 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <input
-                type="file"
-                accept="audio/*,video/*"
-                className="hidden"
-                ref={fileInputRef}
-                onChange={handleUploadAudio}
-              />
               <Button
                 size="sm"
                 className="gap-2 rounded-full shadow-sm hover:opacity-90 transition-opacity"
                 style={{ backgroundColor: detail.classInfo.colour, color: '#ffffff' }}
-                onClick={() => fileInputRef.current?.click()}
+                onClick={handleNewTranscription}
               >
-                <Upload className="h-4 w-4" />
-                Upload Audio
+                <Mic className="h-4 w-4" />
+                New Transcription
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -360,43 +346,44 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
           </div>
         </div>
 
-        {/* Upload Dialog */}
-        <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
-          <DialogContent>
+        {/* New Transcription Dialog */}
+        <Dialog open={newTranscriptionDialogOpen} onOpenChange={setNewTranscriptionDialogOpen}>
+          <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>
-              <DialogTitle>Upload audio for transcription</DialogTitle>
+              <DialogTitle>Create New Transcription</DialogTitle>
               <DialogDescription>
-                We&apos;ll process the audio and add it to your class sessions.
+                Enter a name for your new transcription session.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
-              <div className="flex items-center gap-4 rounded-md border p-4">
-                <FileText className="h-6 w-6 text-primary" />
-                <div className="flex-1 overflow-hidden">
-                  <p className="truncate text-sm font-medium">{uploadFile?.name}</p>
-                  <p className="text-xs text-muted-foreground">{(uploadFile?.size ? (uploadFile.size / 1024 / 1024).toFixed(2) : 0) + " MB"}</p>
-                </div>
-              </div>
               <div className="grid gap-2">
-                <Label>Spoken Language</Label>
-                <Select value={uploadLanguage} onValueChange={setUploadLanguage}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select language" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="en">English</SelectItem>
-                    <SelectItem value="es">Spanish</SelectItem>
-                    <SelectItem value="fr">French</SelectItem>
-                    <SelectItem value="de">German</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="transcription-name">Transcription Name</Label>
+                <Input
+                  id="transcription-name"
+                  placeholder="e.g., Lecture 5 - Introduction to React"
+                  value={transcriptionName}
+                  onChange={(e) => setTranscriptionName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && transcriptionName.trim()) {
+                      createTranscription();
+                    }
+                  }}
+                  autoFocus
+                />
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setUploadDialogOpen(false)}>Cancel</Button>
-              <Button onClick={startUpload} disabled={isUploading}>
-                {isUploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Start Processing
+              <Button variant="outline" onClick={() => setNewTranscriptionDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={createTranscription}
+                disabled={isCreating || !transcriptionName.trim()}
+                style={{ backgroundColor: detail.classInfo.colour, color: '#ffffff' }}
+                className="hover:opacity-90 transition-opacity"
+              >
+                {isCreating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Create Transcription
               </Button>
             </DialogFooter>
           </DialogContent>
