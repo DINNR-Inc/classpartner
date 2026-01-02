@@ -151,16 +151,20 @@ export default function SettingsPage() {
               <div className="flex-1">
                 <Label className="text-sm font-normal">Window transparency</Label>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  0% is opaque, 100% is fully transparent. Current: {settings.transparency}%
+                  Adjust how transparent the overlay window appears. Current: {Math.round((settings.transparency / 50) * 100)}%
                 </p>
               </div>
               <div className="flex-1 max-w-md">
                 <Slider
-                  value={[settings.transparency]}
+                  value={[Math.round((settings.transparency / 50) * 100)]}
                   min={0}
                   max={100}
                   step={1}
-                  onValueChange={(v) => update("transparency", v[0] ?? 0)}
+                  onValueChange={(v) => {
+                    const sliderValue = v[0] ?? 0;
+                    const actualTransparency = Math.round((sliderValue / 100) * 50);
+                    update("transparency", actualTransparency);
+                  }}
                   className="w-full"
                 />
               </div>
