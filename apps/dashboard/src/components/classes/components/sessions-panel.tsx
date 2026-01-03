@@ -115,7 +115,7 @@ export function SessionsPanel({
                     <Input
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
-                        placeholder="Search sessions..."
+                        placeholder="Search transcriptions..."
                         className="h-9 w-64 rounded-xl"
                     />
                     <Select value={status} onValueChange={(value) => setStatus(value as typeof status)}>
@@ -143,10 +143,10 @@ export function SessionsPanel({
                     <Button variant="secondary" size="sm" onClick={() => alert("Bulk delete (stub)")}>
                         Delete
                     </Button>
-                    <Button variant="secondary" size="sm" onClick={() => alert("Move sessions (stub)")}>
+                    <Button variant="secondary" size="sm" onClick={() => alert("Move transcriptions (stub)")}>
                         Move to class
                     </Button>
-                    <Button variant="secondary" size="sm" onClick={() => alert("Export sessions (stub)")}>
+                    <Button variant="secondary" size="sm" onClick={() => alert("Export transcriptions (stub)")}>
                         Export
                     </Button>
                 </div>
@@ -158,7 +158,7 @@ export function SessionsPanel({
                         <tr>
                             <th className="px-4 py-3 text-left">
                                 <Checkbox
-                                    aria-label="Select all sessions"
+                                    aria-label="Select all transcriptions"
                                     checked={selected.size > 0 && selected.size === filtered.length}
                                     onCheckedChange={(checked) => selectAll(Boolean(checked))}
                                 />
@@ -204,7 +204,7 @@ export function SessionsPanel({
                         {filtered.length === 0 ? (
                             <tr>
                                 <td colSpan={6} className="px-4 py-6 text-center text-sm text-muted-foreground">
-                                    No sessions match the current filters.
+                                    No transcriptions match the current filters.
                                 </td>
                             </tr>
                         ) : (
@@ -242,12 +242,12 @@ export function SessionsPanel({
                                         <td className="px-4 py-3 align-middle text-right">
                                             {hasRecord ? null : (
                                                 <p className="pb-2 text-[10px] uppercase tracking-wide text-muted-foreground">
-                                                    Seed session
+                                                    Seed transcription
                                                 </p>
                                             )}
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" size="icon" aria-label="Session actions">
+                                                    <Button variant="ghost" size="icon" aria-label="Transcription actions">
                                                         <MoreVertical className="h-4 w-4" />
                                                     </Button>
                                                 </DropdownMenuTrigger>
@@ -295,7 +295,7 @@ export function SessionsPanel({
             </div>
 
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Showing {filtered.length} session{filtered.length === 1 ? "" : "s"}</span>
+                <span>Showing {filtered.length} transcription{filtered.length === 1 ? "" : "s"}</span>
                 <Button variant="ghost" size="sm" className="gap-1" onClick={() => alert("Load more (stub)")}>
                     Load more
                     <ArrowRight className="h-3 w-3" />

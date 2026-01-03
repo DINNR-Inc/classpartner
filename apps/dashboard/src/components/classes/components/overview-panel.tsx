@@ -46,18 +46,18 @@ export function ClassOverviewPanel({ stats, recentSessions, pinnedNotes, allNote
                     trend="up"
                 />
                 <SummaryCard
-                    title="Session count"
+                    title="Transcription count"
                     value={stats.sessionCount.toString()}
-                    helper={stats.lastSessionAt ? `Last session ${formatRelative(stats.lastSessionAt)}` : "No sessions yet"}
+                    helper={stats.lastSessionAt ? `Last transcription ${formatRelative(stats.lastSessionAt)}` : "No transcriptions yet"}
                     trend="steady"
                 />
-                <SummaryCard title="Avg. session" value={`${avgMinutes} min`} helper="Adjusted weekly" trend="neutral" />
+                <SummaryCard title="Avg. transcription" value={`${avgMinutes} min`} helper="Adjusted weekly" trend="neutral" />
             </div>
 
             <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
                 <Card className="border border-border/50 bg-card/75 dark:bg-card/40 backdrop-blur-md shadow-sm gap-0">
                     <CardHeader className="border-b border-border pb-0">
-                        <CardTitle className="text-2xl font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>Recent sessions</CardTitle>
+                        <CardTitle className="text-2xl font-light" style={{ fontFamily: '"Work Sans", sans-serif' }}>Recent transcriptions</CardTitle>
                         <CardDescription className="text-sm mt-0.5">Latest captures for this class</CardDescription>
                     </CardHeader>
                     <CardContent className="p-0">

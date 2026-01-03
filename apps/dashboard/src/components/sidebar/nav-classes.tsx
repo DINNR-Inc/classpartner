@@ -203,7 +203,7 @@ export function NavClasses() {
                     <Link href={href} className="flex items-center gap-2">
                       {Icon && <Icon className="h-4 w-4" style={{ color: cls.colour }} />}
                       <span className="flex-1 truncate">
-                        {cls.name}
+                        {cls.code}
                       </span>
                       <span className="text-xs text-muted-foreground">{transcriptionCounts[cls.id] ?? 0}</span>
                     </Link>
@@ -304,10 +304,11 @@ export function NavClasses() {
                               <Link
                                 href={`/classes/workspace?classId=${cls.id}`}
                                 className="flex items-center gap-2"
+                                title={cls.name}
                               >
                                 {Icon && <Icon className="h-4 w-4" style={{ color: cls.colour }} />}
                                 <span className="truncate">
-                                  {cls.name}
+                                  {cls.code}
                                 </span>
                                 <span className="text-xs text-muted-foreground">
                                   {transcriptionCounts[cls.id] ?? 0}

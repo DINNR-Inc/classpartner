@@ -259,8 +259,8 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
                 <TabsTrigger value="overview" className="rounded-full px-4">
                   Overview
                 </TabsTrigger>
-                <TabsTrigger value="sessions" className="rounded-full px-4">
-                  Sessions
+                <TabsTrigger value="transcriptions" className="rounded-full px-4">
+                  Transcriptions
                 </TabsTrigger>
                 <TabsTrigger value="notes" className="rounded-full px-4">
                   Notes
@@ -285,7 +285,7 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
                   />
                 </TabsContent>
 
-                <TabsContent value="sessions" className="m-0 focus-visible:outline-none">
+                <TabsContent value="transcriptions" className="m-0 focus-visible:outline-none">
                   <SessionsPanel
                     sessions={detail.sessions}
                     transcriptions={classTranscriptions}
