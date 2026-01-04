@@ -32,6 +32,7 @@
     "date-fns": "^4.1.0",
     "docx": "^9.5.1",
     "dotenv": "^16.0.0",
+    "electron-audio-loopback": "^1.0.6",
     "electron-reloader": "^1.2.3",
     "electron-squirrel-startup": "^1.0.1",
     "electron-store": "^8.1.0",

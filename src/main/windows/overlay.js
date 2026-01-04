@@ -42,6 +42,9 @@ function createOverlayWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       preload: PRELOAD,
+      // Enable screen/audio capture APIs
+      enableWebRTC: true,
+      webSecurity: true,
     },
   });
 

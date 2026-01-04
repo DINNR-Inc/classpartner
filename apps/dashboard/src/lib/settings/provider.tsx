@@ -17,6 +17,8 @@ export type GeneralSettings = {
   analyticsOptIn: boolean;
   accentHex: string;
   timeFormat?: "12h" | "24h";
+  audioMode?: "system" | "microphone"; // Audio capture mode
+  selectedMicrophoneId?: string | null; // Selected microphone device ID
 };
 
 const DEFAULT_SETTINGS: GeneralSettings = {
@@ -30,6 +32,8 @@ const DEFAULT_SETTINGS: GeneralSettings = {
   analyticsOptIn: false,
   accentHex: "#3b82f6",
   timeFormat: "12h",
+  audioMode: "microphone", // Default to microphone mode
+  selectedMicrophoneId: null,
 };
 
 type SettingsContextValue = {

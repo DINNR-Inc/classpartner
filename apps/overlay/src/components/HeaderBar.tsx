@@ -5,12 +5,15 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { LiveWaveform } from "@/components/ui/live-waveform"
 import { MicSelector } from "@/components/ui/mic-selector"
+import { AudioSourceSelector, type AudioSource } from "@/components/ui/audio-source-selector"
 import { Separator } from "@/components/ui/separator"
 
 interface HeaderBarProps {
   isRecording: boolean;
   connectionStatus: 'disconnected' | 'connecting' | 'connected' | 'error';
   connectionQuality: { quality: 'good' | 'fair' | 'poor'; latency?: number } | null;
+  audioSource: AudioSource;
+  onAudioSourceChange: (source: AudioSource) => void;
   selectedDevice: string;
   onDeviceChange: (deviceId: string) => void;
   isMuted: boolean;
@@ -25,6 +28,8 @@ export function HeaderBar({
   isRecording,
   connectionStatus,
   connectionQuality,
+  audioSource,
+  onAudioSourceChange,
   selectedDevice,
   onDeviceChange,
   isMuted,
@@ -119,45 +124,56 @@ export function HeaderBar({
             {/* Controls */}
             <div className="flex items-center gap-2 shrink-0" style={{ WebkitAppRegion: 'no-drag' } as any}>
 
-              {/* Mic Boost Slider */}
-              <div className="flex items-center gap-2 px-2">
-                <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">Boost</span>
-                <div className="relative w-16 h-1 bg-white/10 rounded-full group cursor-pointer">
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="2"
-                    step="0.1"
-                    value={micGain}
-                    onChange={(e) => onMicGainChange(parseFloat(e.target.value))}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                    title={`Mic Gain: ${micGain.toFixed(1)}x`}
-                  />
-                  <div
-                    className="absolute left-0 top-0 h-full bg-primary rounded-full transition-all group-hover:bg-primary/90"
-                    style={{ width: `${((micGain - 0.5) / 1.5) * 100}%` }}
-                  />
-                  <div
-                    className="absolute top-1/2 -translate-y-1/2 size-2.5 bg-white rounded-full shadow-md border border-white/20 pointer-events-none transition-transform group-hover:scale-110"
-                    style={{ left: `calc(${((micGain - 0.5) / 1.5) * 100}% - 5px)` }}
-                  />
-                </div>
-              </div>
-
-              <Separator orientation="vertical" className="mx-1 h-6 bg-white/10" />
-
-              <MicSelector
-                value={selectedDevice}
-                onValueChange={onDeviceChange}
-                muted={isMuted}
-                onMutedChange={onMutedChange}
+              {/* Audio Source Selector */}
+              <AudioSourceSelector
+                value={audioSource}
+                onValueChange={onAudioSourceChange}
                 disabled={isRecording}
-              // Usually we can change mic while recording in some apps, 
-              // but here changing device might require restart of stream.
-              // Safe to disable while recording for now.
               />
 
               <Separator orientation="vertical" className="mx-1 h-6 bg-white/10" />
+
+              {/* Mic Boost Slider - Only show for microphone mode */}
+              {audioSource === 'microphone' && (
+                <>
+                  <div className="flex items-center gap-2 px-2">
+                    <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">Boost</span>
+                    <div className="relative w-16 h-1 bg-white/10 rounded-full group cursor-pointer">
+                      <input
+                        type="range"
+                        min="0.5"
+                        max="2"
+                        step="0.1"
+                        value={micGain}
+                        onChange={(e) => onMicGainChange(parseFloat(e.target.value))}
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                        title={`Mic Gain: ${micGain.toFixed(1)}x`}
+                      />
+                      <div
+                        className="absolute left-0 top-0 h-full bg-primary rounded-full transition-all group-hover:bg-primary/90"
+                        style={{ width: `${((micGain - 0.5) / 1.5) * 100}%` }}
+                      />
+                      <div
+                        className="absolute top-1/2 -translate-y-1/2 size-2.5 bg-white rounded-full shadow-md border border-white/20 pointer-events-none transition-transform group-hover:scale-110"
+                        style={{ left: `calc(${((micGain - 0.5) / 1.5) * 100}% - 5px)` }}
+                      />
+                    </div>
+                  </div>
+
+                  <Separator orientation="vertical" className="mx-1 h-6 bg-white/10" />
+
+                  {/* Mic Selector - Only show for microphone mode */}
+                  <MicSelector
+                    value={selectedDevice}
+                    onValueChange={onDeviceChange}
+                    muted={isMuted}
+                    onMutedChange={onMutedChange}
+                    disabled={isRecording}
+                  />
+
+                  <Separator orientation="vertical" className="mx-1 h-6 bg-white/10" />
+                </>
+              )}
 
               {!isRecording ? (
                 <Button

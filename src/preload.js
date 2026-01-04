@@ -2,7 +2,7 @@
 // See the Electron documentation for details on how to use preload scripts:
 // https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
 
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, desktopCapturer } = require("electron");
 
 // Small helper: subscribe and return an unsubscribe function
 function on(channel, listener) {
@@ -76,6 +76,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     if (typeof callback !== 'function') return () => { };
     return on('settings:updated', (_event, snapshot) => callback(snapshot));
   },
+
+  // System audio loopback (electron-audio-loopback)
+  enableLoopbackAudio: () => ipcRenderer.invoke('enable-loopback-audio'),
+  disableLoopbackAudio: () => ipcRenderer.invoke('disable-loopback-audio'),
 
   // Development utilities
   openDevTools: () => ipcRenderer.invoke('open-dev-tools'),
@@ -152,6 +156,32 @@ contextBridge.exposeInMainWorld("windowCtl", {
 contextBridge.exposeInMainWorld("settings", {
   get: () => ipcRenderer.invoke("get-settings"),
   update: (settings) => ipcRenderer.invoke("update-settings", settings),
+});
+
+/**
+ * Audio Mode Settings
+ * Manages audio capture mode (system audio vs microphone)
+ */
+contextBridge.exposeInMainWorld("audioMode", {
+  // Get current audio mode ('system' or 'microphone')
+  getMode: () => ipcRenderer.invoke("audio:get-mode"),
+  // Set audio mode
+  setMode: (mode) => ipcRenderer.invoke("audio:set-mode", mode),
+  // Get selected microphone device ID
+  getSelectedMicrophone: () => ipcRenderer.invoke("audio:get-selected-microphone"),
+  // Set selected microphone device ID
+  setSelectedMicrophone: (deviceId) => ipcRenderer.invoke("audio:set-selected-microphone", deviceId),
+  // Event listeners for changes
+  onModeChanged: (cb) => on("audio:mode-changed", (_e, mode) => cb(mode)),
+  onMicrophoneChanged: (cb) => on("audio:microphone-changed", (_e, deviceId) => cb(deviceId)),
+});
+
+/**
+ * Desktop Capturer API
+ * For capturing screen/window/tab audio
+ */
+contextBridge.exposeInMainWorld("desktopCapturer", {
+  getSources: (opts) => desktopCapturer.getSources(opts),
 });
 
 /**
