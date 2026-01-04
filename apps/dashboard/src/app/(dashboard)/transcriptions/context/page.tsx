@@ -369,7 +369,7 @@ export default function ModelContextPage() {
     <div className="flex flex-1 flex-col p-6 pt-0">
       {/* Two Column Layout - Responsive to sidebar state */}
       <div className={cn(
-        "grid gap-8 items-start transition-all duration-200",
+        "grid gap-6 items-start transition-all duration-200 max-w-[1400px]",
         sidebarState === "collapsed"
           ? "lg:grid-cols-[1fr_500px]"
           : "lg:grid-cols-[1fr_340px]"

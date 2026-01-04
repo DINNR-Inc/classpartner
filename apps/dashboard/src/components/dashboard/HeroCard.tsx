@@ -22,7 +22,7 @@ export default function HeroCard({ className, onNewTranscription }: HeroCardProp
         {/* Bottom gradient overlay */}
         <div className="absolute bottom-0 left-0 right-0 h-32 pointer-events-none bg-gradient-to-t from-[#1e82e0]/10 via-[#1c38ea]/5 to-transparent" />
 
-        <CardContent className="p-8 md:p-12 relative z-10">
+        <CardContent className="p-10 relative z-10">
           <div className="flex flex-col md:flex-row items-center justify-between gap-8">
             {/* Left side - Text content */}
             <div className="flex-1 space-y-6">
@@ -59,7 +59,7 @@ export default function HeroCard({ className, onNewTranscription }: HeroCardProp
 
             {/* Right side - Transcription UI Preview */}
             <div className="relative w-full md:w-auto md:flex-shrink-0">
-              <div className="relative w-full max-w-sm md:max-w-md lg:max-w-lg mx-auto">
+              <div className="relative w-full max-w-md mx-auto">
                 {/* Glass-like border container */}
                 <div className="relative p-1 rounded-2xl bg-gradient-to-br from-white/20 via-white/10 to-white/5 shadow-[0_8px_32px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.08)] backdrop-blur-sm">
                   {/* Inner shadow for depth */}
