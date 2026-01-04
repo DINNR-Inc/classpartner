@@ -1,5 +1,11 @@
 const EventEmitter = require('events');
 
+// Audio capture modes
+const AudioCaptureMode = {
+  SYSTEM: 'system',      // System audio (loopback) - for online lectures
+  MICROPHONE: 'microphone' // Microphone input - for in-person lectures
+};
+
 class AudioService extends EventEmitter {
   constructor() {
     super();
@@ -11,6 +17,7 @@ class AudioService extends EventEmitter {
     this.audioLevel = 0;
     this.animationId = null;
     this.selectedDeviceId = null;
+    this.currentMode = AudioCaptureMode.MICROPHONE; // Default to microphone
 
     // Bluetooth/device change handling
     this.deviceChangeHandler = null;
@@ -34,88 +41,169 @@ class AudioService extends EventEmitter {
     }
   }
 
-  async startRecording() {
+  /**
+   * Start recording with specified mode and device
+   * @param {string} mode - AudioCaptureMode.SYSTEM or AudioCaptureMode.MICROPHONE
+   * @param {string} deviceId - Device ID for microphone mode (optional)
+   */
+  async startRecording(mode = null, deviceId = null) {
     try {
       if (this.isRecording) return false;
 
-      // 1) Acquire mic at native rate (downsample in worklet for best quality)
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          deviceId: this.selectedDeviceId ? { exact: this.selectedDeviceId } : undefined,
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        }
-      });
+      // Use provided mode or fall back to current mode
+      const captureMode = mode || this.currentMode;
+      this.currentMode = captureMode;
 
-      // Bluetooth warmup: wait 200ms for device to stabilize
-      await new Promise(resolve => setTimeout(resolve, 200));
-
-      // 2) AudioContext (worklet will resample to 16 kHz)
-      this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
-
-      // Log sample rate info (helpful for debugging Bluetooth issues)
-      console.log(`[AudioService] AudioContext sample rate: ${this.audioContext.sampleRate}Hz`);
-      if (this.audioContext.sampleRate !== 48000 && this.audioContext.sampleRate !== 44100) {
-        console.warn(`[AudioService] Non-standard sample rate detected (${this.audioContext.sampleRate}Hz). This may indicate Bluetooth audio.`);
-        this.emit('bluetooth-detected', this.audioContext.sampleRate);
+      // Update device if provided
+      if (deviceId) {
+        this.selectedDeviceId = deviceId;
       }
 
-      // Setup AudioContext state recovery (macOS suspends on Bluetooth changes)
-      this.setupAudioContextRecovery();
+      console.log(`[AudioService] Starting recording in ${captureMode} mode`);
 
-      // Setup device change detection
-      this.setupDeviceChangeDetection();
+      // Route to appropriate capture method
+      if (captureMode === AudioCaptureMode.SYSTEM) {
+        await this.startSystemAudioCapture();
+      } else {
+        await this.startMicrophoneCapture();
+      }
 
-      const source = this.audioContext.createMediaStreamSource(this.mediaStream);
-
-      // 3) Load processor and create node
-      await this.audioContext.audioWorklet.addModule('audio-processor.js');
-      this.workletNode = new AudioWorkletNode(this.audioContext, 'pcm16-worklet', {
-        numberOfInputs: 1,
-        numberOfOutputs: 1,
-        channelCount: 1,
-        processorOptions: {
-          targetSampleRate: 16000,
-          chunkSize: 1600, // 100ms @ 16kHz
-        }
-      });
-
-      // 4) Level meter analyser
-      this.analyser = this.audioContext.createAnalyser();
-      this.analyser.fftSize = 256;
-      this.analyser.smoothingTimeConstant = 0.8;
-
-      // Connect graph
-      source.connect(this.workletNode);
-      source.connect(this.analyser);
-      // Worklet output is not routed to speakers; no need to connect to destination
-
-      // Setup track ended handlers (for device disconnection)
-      this.setupTrackEndedHandlers();
-
-      // 5) Stream PCM Int16 buffers to main
-      this.workletNode.port.onmessage = (e) => {
-        const { type, payload } = e.data || {};
-        if (type === 'pcm16') {
-          window.transcription.sendAudio(payload); // payload is a Uint8Array (transferable-friendly)
-        } else if (type === 'audioLevel') {
-          this.emit('audio-level', e.data.level);
-        }
-      };
-
-      this.isRecording = true;
-      this.reconnectAttempts = 0; // Reset reconnect counter on successful start
-      this.monitorAudioLevel();
-      this.emit('recording-started');
-      console.log('Audio recording (PCM16) started');
       return true;
     } catch (error) {
       console.error('Failed to start recording:', error);
       this.emit('error', error);
       return false;
     }
+  }
+
+  /**
+   * Start microphone capture (traditional recording)
+   */
+  async startMicrophoneCapture() {
+    // 1) Acquire mic at native rate (downsample in worklet for best quality)
+    this.mediaStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        deviceId: this.selectedDeviceId ? { exact: this.selectedDeviceId } : undefined,
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      }
+    });
+
+    // Bluetooth warmup: wait 200ms for device to stabilize
+    await new Promise(resolve => setTimeout(resolve, 200));
+
+    await this.setupAudioProcessing();
+  }
+
+  /**
+   * Start system audio capture (loopback for online lectures)
+   */
+  async startSystemAudioCapture() {
+    try {
+      // Request screen/tab sharing with audio
+      // Note: Chrome will show screen picker even though we only want audio
+      this.mediaStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true, // Required by Chrome, we'll mute it immediately
+        audio: {
+          echoCancellation: false,  // Don't modify playback audio
+          noiseSuppression: false,
+          autoGainControl: false,
+          suppressLocalAudioPlayback: false
+        }
+      });
+
+      // Mute/remove video track if present (we only want audio)
+      const videoTracks = this.mediaStream.getVideoTracks();
+      videoTracks.forEach(track => {
+        track.enabled = false;
+        track.stop();
+        this.mediaStream.removeTrack(track);
+      });
+
+      // Verify we got an audio track
+      const audioTracks = this.mediaStream.getAudioTracks();
+      if (audioTracks.length === 0) {
+        throw new Error('No audio track in screen capture. Make sure to check "Share audio" in the browser dialog.');
+      }
+
+      console.log(`[AudioService] System audio captured: ${audioTracks[0].label}`);
+      await this.setupAudioProcessing();
+    } catch (error) {
+      if (error.name === 'NotAllowedError') {
+        throw new Error('Screen share permission denied. Please allow screen/tab sharing to capture system audio.');
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Setup audio processing pipeline (common for both modes)
+   */
+  async setupAudioProcessing() {
+    // 2) AudioContext (worklet will resample to 16 kHz)
+    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+    // Log sample rate info (helpful for debugging)
+    console.log(`[AudioService] AudioContext sample rate: ${this.audioContext.sampleRate}Hz`);
+    if (this.currentMode === AudioCaptureMode.MICROPHONE) {
+      if (this.audioContext.sampleRate !== 48000 && this.audioContext.sampleRate !== 44100) {
+        console.warn(`[AudioService] Non-standard sample rate detected (${this.audioContext.sampleRate}Hz). This may indicate Bluetooth audio.`);
+        this.emit('bluetooth-detected', this.audioContext.sampleRate);
+      }
+    }
+
+    // Setup AudioContext state recovery (macOS suspends on Bluetooth changes)
+    this.setupAudioContextRecovery();
+
+    // Setup device change detection (microphone mode only)
+    if (this.currentMode === AudioCaptureMode.MICROPHONE) {
+      this.setupDeviceChangeDetection();
+    }
+
+    const source = this.audioContext.createMediaStreamSource(this.mediaStream);
+
+    // 3) Load processor and create node
+    await this.audioContext.audioWorklet.addModule('audio-processor.js');
+    this.workletNode = new AudioWorkletNode(this.audioContext, 'pcm16-worklet', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      channelCount: 1,
+      processorOptions: {
+        targetSampleRate: 16000,
+        chunkSize: 1600, // 100ms @ 16kHz
+      }
+    });
+
+    // 4) Level meter analyser
+    this.analyser = this.audioContext.createAnalyser();
+    this.analyser.fftSize = 256;
+    this.analyser.smoothingTimeConstant = 0.8;
+
+    // Connect graph
+    source.connect(this.workletNode);
+    source.connect(this.analyser);
+    // Worklet output is not routed to speakers; no need to connect to destination
+
+    // Setup track ended handlers (for device disconnection)
+    this.setupTrackEndedHandlers();
+
+    // 5) Stream PCM Int16 buffers to main
+    this.workletNode.port.onmessage = (e) => {
+      const { type, payload } = e.data || {};
+      if (type === 'pcm16') {
+        window.transcription.sendAudio(payload); // payload is a Uint8Array (transferable-friendly)
+      } else if (type === 'audioLevel') {
+        this.emit('audio-level', e.data.level);
+      }
+    };
+
+    this.isRecording = true;
+    this.reconnectAttempts = 0; // Reset reconnect counter on successful start
+    this.monitorAudioLevel();
+    this.emit('recording-started', { mode: this.currentMode });
+    console.log(`[AudioService] Audio recording (PCM16) started in ${this.currentMode} mode`);
   }
 
   monitorAudioLevel() {
@@ -343,9 +431,9 @@ class AudioService extends EventEmitter {
         this.audioContext = null;
       }
 
-      // Attempt to restart
+      // Attempt to restart (with same mode and device)
       if (wasRecording) {
-        const success = await this.startRecording();
+        const success = await this.startRecording(this.currentMode, this.selectedDeviceId);
 
         if (success) {
           console.log('[AudioService] Reconnection successful');
@@ -371,6 +459,23 @@ class AudioService extends EventEmitter {
     }
   }
 
+  /**
+   * Get current audio capture mode
+   */
+  getCurrentMode() {
+    return this.currentMode;
+  }
+
+  /**
+   * Set audio capture mode (must stop/restart recording for change to take effect)
+   */
+  setMode(mode) {
+    if (mode !== AudioCaptureMode.SYSTEM && mode !== AudioCaptureMode.MICROPHONE) {
+      throw new Error(`Invalid audio mode: ${mode}`);
+    }
+    this.currentMode = mode;
+  }
+
   destroy() {
     this.stopRecording();
     this.removeAllListeners();
@@ -378,3 +483,4 @@ class AudioService extends EventEmitter {
 }
 
 module.exports = AudioService;
+module.exports.AudioCaptureMode = AudioCaptureMode;

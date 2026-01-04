@@ -16,7 +16,10 @@
       "Bash(cd /Users/karthiksivasubramanian/Documents/Classpartner\\ V2/classpartner/apps/dashboard && npm run clean:*)",
       "mcp__ide__getDiagnostics",
       "Bash(cd:*)",
-      "Bash(npx tsc:*)"
+      "WebFetch(domain:www.electronjs.org)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:alec.is)",
+      "WebFetch(domain:stronglytyped.uk)"
     ]
   },
   "enabledMcpjsonServers": [

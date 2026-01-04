@@ -15,10 +15,12 @@ import { useAIAnalysis } from '@/hooks/useAIAnalysis';
 import { useTranscriptCleanup } from '@/hooks/useTranscriptCleanup';
 import { cn } from '@/lib/utils';
 
+type AudioSource = 'system' | 'microphone';
 
 function App() {
   const [selectedDevice, setSelectedDevice] = useState<string>("");
   const [isMuted, setIsMuted] = useState(false);
+  const [audioSource, setAudioSource] = useState<AudioSource>('microphone');
 
   // Panel visibility state (transcript always visible)
   const [visiblePanels, setVisiblePanels] = useState({
@@ -57,6 +59,37 @@ function App() {
     isProcessing: isCleaningUp,
     reset: resetCleanup,
   } = useTranscriptCleanup();
+
+  // Load initial audio source from settings
+  useEffect(() => {
+    async function loadAudioMode() {
+      if ((window as any).audioMode) {
+        try {
+          const mode = await (window as any).audioMode.getMode();
+          if (mode === 'system' || mode === 'microphone') {
+            setAudioSource(mode);
+          }
+        } catch (error) {
+          console.error('[App] Failed to load audio mode:', error);
+        }
+      }
+    }
+    loadAudioMode();
+  }, []);
+
+  // Handle audio source changes
+  const handleAudioSourceChange = async (source: AudioSource) => {
+    setAudioSource(source);
+
+    // Persist to settings
+    if ((window as any).audioMode) {
+      try {
+        await (window as any).audioMode.setMode(source);
+      } catch (error) {
+        console.error('[App] Failed to save audio mode:', error);
+      }
+    }
+  };
 
   // Sync mute state with mic gain
   useEffect(() => {
@@ -120,6 +153,8 @@ function App() {
         connectionQuality={connectionQuality}
         micGain={micGain}
         onMicGainChange={updateMicGain}
+        audioSource={audioSource}
+        onAudioSourceChange={handleAudioSourceChange}
         selectedDevice={selectedDevice}
         onDeviceChange={setSelectedDevice}
         isMuted={isMuted}
