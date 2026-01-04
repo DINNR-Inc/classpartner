@@ -6,7 +6,7 @@ import RecentTranscriptionsCard from "./RecentTranscriptionsCard";
 
 export default function DashboardGrid() {
   return (
-    <div className="mx-auto mt-3 w-full max-w-7xl space-y-6">
+    <div className="mt-3 w-full space-y-6">
       {/* Hero Card - Full width at top */}
       <HeroCard />
 

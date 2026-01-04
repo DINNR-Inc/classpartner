@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Search, Bell, CalendarDays, NotebookPen, X, BookOpen, Home } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,7 +33,6 @@ export default function DashboardHeader({
   const { updateSettings } = useSettings();
   const { dialog } = useTranscriptionLauncher({ onLaunch: onNewTranscription });
   const router = useRouter();
-  const { state } = useSidebar();
   const { transcriptions } = useDashboardData();
   const { classes } = useClasses();
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -83,23 +82,10 @@ export default function DashboardHeader({
   return (
     <header className="sticky top-0 z-30 bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
       {dialog}
-      <div className="mx-auto max-w-7xl px-4 py-3 flex items-center gap-3">
-        <div
-          className="transition-all duration-200 ease-linear"
-          style={{
-            marginLeft: state === "collapsed" ? "-0.375rem" : "-0.375rem",
-            transform: state === "collapsed" ? "translateX(calc(-8rem + 3.5rem))" : "translateX(0)",
-          }}
-        >
-          <SidebarTrigger className="hover:bg-accent" />
-        </div>
+      <div className="px-4 py-3 flex items-center gap-3">
+        <SidebarTrigger className="hover:bg-accent" />
 
-        <div
-          className="flex-1 flex items-center gap-3 transition-all duration-200 ease-linear"
-          style={{
-            transform: state === "collapsed" ? "translateX(calc(-8rem + 3.5rem))" : "translateX(0)",
-          }}
-        >
+        <div className="flex-1 flex items-center gap-3">
           <div className="flex-1">
             <div className="relative w-full max-w-md" ref={searchRef}>
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
