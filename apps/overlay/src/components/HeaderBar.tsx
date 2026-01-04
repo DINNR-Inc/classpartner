@@ -1,10 +1,10 @@
+import { useEffect, useState } from "react"
 import { Disc, Pause } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { LiveWaveform } from "@/components/ui/live-waveform"
-import { MicSelector } from "@/components/ui/mic-selector"
 import { AudioSourceSelector, type AudioSource } from "@/components/ui/audio-source-selector"
 import { Separator } from "@/components/ui/separator"
 
@@ -15,9 +15,7 @@ interface HeaderBarProps {
   audioSource: AudioSource;
   onAudioSourceChange: (source: AudioSource) => void;
   selectedDevice: string;
-  onDeviceChange: (deviceId: string) => void;
   isMuted: boolean;
-  onMutedChange: (muted: boolean) => void;
   micGain: number;
   onMicGainChange: (gain: number) => void;
   onRecordToggle: () => void;
@@ -31,17 +29,36 @@ export function HeaderBar({
   audioSource,
   onAudioSourceChange,
   selectedDevice,
-  onDeviceChange,
   isMuted,
-  onMutedChange,
   micGain,
   onMicGainChange,
   onRecordToggle,
   sampleRateWarning,
 }: HeaderBarProps) {
+  // Timer state - accumulates across sessions, only resets on app refresh
+  const [elapsedTime, setElapsedTime] = useState(0);
+
+  // Update elapsed time every second while recording
+  useEffect(() => {
+    if (!isRecording) return;
+
+    const interval = setInterval(() => {
+      setElapsedTime(prev => prev + 1);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [isRecording]);
+
+  // Format time as HH:MM:SS
+  const formatTime = (seconds: number) => {
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
 
   // Map app state to UI state for waveform
-  // If recording but muted, we might want to show flat line or something, 
+  // If recording but muted, we might want to show flat line or something,
   // but LiveWaveform takes "active" prop.
   // App "isRecording" implies we are sending audio.
 
@@ -161,17 +178,6 @@ export function HeaderBar({
                   </div>
 
                   <Separator orientation="vertical" className="mx-1 h-6 bg-white/10" />
-
-                  {/* Mic Selector - Only show for microphone mode */}
-                  <MicSelector
-                    value={selectedDevice}
-                    onValueChange={onDeviceChange}
-                    muted={isMuted}
-                    onMutedChange={onMutedChange}
-                    disabled={isRecording}
-                  />
-
-                  <Separator orientation="vertical" className="mx-1 h-6 bg-white/10" />
                 </>
               )}
 
@@ -198,6 +204,14 @@ export function HeaderBar({
                   <Pause className="h-5 w-5 text-red-500 animate-pulse" />
                 </Button>
               )}
+
+              {/* Timer Display - hidden on very small screens */}
+              <span className={cn(
+                "font-mono text-sm tabular-nums shrink-0 hidden min-[450px]:inline pr-2",
+                isRecording ? "text-white" : "text-white/50"
+              )}>
+                {formatTime(elapsedTime)}
+              </span>
             </div>
           </div>
         </Card>

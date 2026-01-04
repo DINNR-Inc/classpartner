@@ -18,8 +18,8 @@ import { cn } from '@/lib/utils';
 type AudioSource = 'system' | 'microphone';
 
 function App() {
-  const [selectedDevice, setSelectedDevice] = useState<string>("");
-  const [isMuted, setIsMuted] = useState(false);
+  const [selectedDevice, _setSelectedDevice] = useState<string>("");
+  const [isMuted, _setIsMuted] = useState(false);
   const [audioSource, setAudioSource] = useState<AudioSource>('microphone');
 
   // Panel visibility state (transcript always visible)
@@ -156,9 +156,7 @@ function App() {
         audioSource={audioSource}
         onAudioSourceChange={handleAudioSourceChange}
         selectedDevice={selectedDevice}
-        onDeviceChange={setSelectedDevice}
         isMuted={isMuted}
-        onMutedChange={setIsMuted}
         onRecordToggle={handleRecordToggle}
         sampleRateWarning={sampleRateWarning}
       />
