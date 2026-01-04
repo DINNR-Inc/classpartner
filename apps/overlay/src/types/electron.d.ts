@@ -50,6 +50,8 @@ declare global {
       onTranscriptionDisconnected: (callback: () => void) => void;
       onConnectionQualityChange: (callback: (quality: ConnectionQuality) => void) => void;
       removeTranscriptionListeners: () => void;
+      enableLoopbackAudio: () => Promise<void>;
+      disableLoopbackAudio: () => Promise<void>;
     };
     transcription: {
       start: () => Promise<TranscriptionStartResult>;
