@@ -358,7 +358,7 @@ async function rerankResults(query, hits, topN = 20) {
     // Score each segment with cross-encoder
     for (const [_score, item, source] of topHits) {
       const seg = source === 'memory' || source === 'recent' ? state.segments[item] : item;
-      if (!seg?.text) {
+      if (!seg?.text || typeof seg.text !== 'string') {
         rerankedScores.push([0, item, source]);
         continue;
       }
