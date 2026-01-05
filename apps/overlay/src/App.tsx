@@ -45,7 +45,7 @@ function App() {
   } = useRecording();
 
   const {
-    summary,
+    latestUpdate,
     isProcessing,
     queryAI,
   } = useAIAnalysis();
@@ -257,7 +257,7 @@ Please provide a brief, clear recap of the main points that were just discussed.
                     {/* AI Insights Panel */}
                     <ResizablePanel defaultSize={35} minSize={15}>
                       <AIInsights
-                        summary={summary}
+                        latestUpdate={latestUpdate}
                         isProcessing={isProcessing}
                         onHide={() => togglePanel('aiInsights')}
                       />

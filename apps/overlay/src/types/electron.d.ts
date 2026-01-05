@@ -23,6 +23,9 @@ export interface AIUpdate {
   }>;
   keywords?: string[];
   ts?: number;
+  documentContextUsed?: boolean;
+  documentSegmentCount?: number;
+  isFirstSummary?: boolean;
 }
 
 export interface TranscriptionStartResult {
