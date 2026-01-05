@@ -57,7 +57,7 @@ const GLOBAL_CONTEXT_CLASS_ID = '__global__';
 function post(type, payload) { parentPort.postMessage({ type, payload }); }
 function now() { return Date.now(); }
 function dot(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
-function norm(v)  { let s = 0; for (let i = 0; i < v.length; i++) s += v[i] * v[i]; return Math.sqrt(s); }
+function norm(v) { let s = 0; for (let i = 0; i < v.length; i++) s += v[i] * v[i]; return Math.sqrt(s); }
 function cosineSim(a, b, nb) { const na = norm(a); return (na && nb) ? dot(a, b) / (na * nb) : 0; }
 
 function fmtTs(ms) {
@@ -261,7 +261,7 @@ async function llmCall(fnName, ...args) {
         state.llmDisabledUntil = t + 5 * 60 * 1000; // 5 min
         if (t - state.llmLastThrottleLogAt > 10_000) { // log at most every 10s
           state.llmLastThrottleLogAt = t;
-          post('ai:log', { message: `LLM primary throttled (${msg.slice(0,140)}). Using backup for 5 min.` });
+          post('ai:log', { message: `LLM primary throttled (${msg.slice(0, 140)}). Using backup for 5 min.` });
         }
         if (state.llmBackup) {
           return await call(state.llmBackup);
@@ -281,6 +281,49 @@ async function llmCall(fnName, ...args) {
   return await call(state.llmPrimary);
 }
 
+/* -------------------- LLM STREAMING CALL -------------------- */
+async function* llmStreamCall(fnName, ...args) {
+  const t = Date.now();
+  const canUsePrimary = t >= state.llmDisabledUntil;
+
+  async function* callStream(p) {
+    if (!p || typeof p[fnName] !== 'function') {
+      throw new Error(`LLM streaming method ${fnName} not available`);
+    }
+    const gen = p[fnName](...args);
+    for await (const chunk of gen) {
+      yield chunk;
+    }
+  }
+
+  // Try primary if not on cooldown
+  if (canUsePrimary && state.llmPrimary?.[fnName]) {
+    try {
+      for await (const chunk of callStream(state.llmPrimary)) {
+        yield chunk;
+      }
+      return;
+    } catch (e) {
+      const msg = String(e?.message ?? e);
+      if (/429|quota|rate|5\d\d|unavailable/i.test(msg) && state.llmBackup?.[fnName]) {
+        state.llmDisabledUntil = t + 5 * 60 * 1000;
+        for await (const chunk of callStream(state.llmBackup)) {
+          yield chunk;
+        }
+        return;
+      }
+      throw e;
+    }
+  }
+
+  // Fallback to backup or primary
+  const provider = state.llmBackup?.[fnName] ? state.llmBackup : state.llmPrimary;
+  if (provider?.[fnName]) {
+    for await (const chunk of callStream(provider)) {
+      yield chunk;
+    }
+  }
+}
 
 /* -------------------- SUMMARIZATION LOOP -------------------- */
 async function maybeSummarize() {
@@ -665,10 +708,10 @@ async function answerQueryFast(query, opts = {}) {
             ? '[Global Context]'
             : '[Class Context]'
           : seg.__expanded
-          ? `[Adjacent] [${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`
-          : source === 'recent'
-          ? `[Recent] [${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`
-          : `[${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`;
+            ? `[Adjacent] [${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`
+            : source === 'recent'
+              ? `[Recent] [${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`
+              : `[${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`;
       const origin = seg.metadata?.source ? ` (${seg.metadata.source})` : '';
       return `• ${sourceLabel} ${seg.text}${origin}`;
     })
@@ -721,14 +764,32 @@ async function answerQueryFast(query, opts = {}) {
   if (opts.mode === 'snippets') return { mode: 'snippets', snippets: combinedSnippets, cached };
 
   try {
-    const prompt = `You are an assistant answering based on class snippets.
+    // When useExtra is enabled, allow AI to use its general knowledge + snippets
+    // When disabled, restrict to transcript/snippets only
+    const useExtra = opts.useExtra === true;
+
+    const prompt = useExtra
+      ? `You are a knowledgeable assistant helping with lecture questions. You have access to class snippets AND your general knowledge.
+
+Query: ${query}
+
+Class Snippets (for context):
+${combinedSnippets || '(No snippets available)'}
+
+Instructions:
+- Use the class snippets to ground your answer in what was discussed in the lecture.
+- You may use your general knowledge to provide additional context, explanations, or clarifications that go beyond the snippets.
+- Clearly distinguish between what's from the lecture content and what's from your general knowledge if relevant.
+- Provide a comprehensive, helpful answer.`
+      : `You are an assistant answering based on class snippets.
 Query: ${query}
 Snippets:
 ${combinedSnippets}
 
 Answer succinctly. If insufficient context, say so.`;
+
     const answer = await llmCall('summarize', prompt, buildPromptContext()); // cheap single-pass
-    return { mode: 'qa', answer, snippets: combinedSnippets, cached };
+    return { mode: 'qa', answer, snippets: combinedSnippets, cached, useExtra };
   } catch (e) {
     return { mode: 'snippets', snippets: combinedSnippets, cached, error: String(e?.message ?? e) };
   }
@@ -763,84 +824,84 @@ function requestDiskSearch(sessionId, queryEmbedding, limit, excludeIds) {
 parentPort.on('message', async (msg) => {
   try {
     if (msg?.type === 'provider:set') {
-  const cfg  = msg.payload || {};
-  const mode = cfg.provider || process.env.AI_PROVIDER || 'hybrid-gemini';
+      const cfg = msg.payload || {};
+      const mode = cfg.provider || process.env.AI_PROVIDER || 'hybrid-gemini';
 
-  // Build clean configs for each LLM
-  const geminiCfg = {
-    provider: 'gemini',
-    apiKey: cfg.geminiApiKey,
-    model: cfg.geminiModel || 'gemini-2.5-flash'
-  };
+      // Build clean configs for each LLM
+      const geminiCfg = {
+        provider: 'gemini',
+        apiKey: cfg.geminiApiKey,
+        model: cfg.geminiModel || 'gemini-2.5-flash'
+      };
 
-  const openaiCfg = {
-    provider: 'openai',
-    apiKey:   cfg.openaiApiKey,          // <-- from index.js setProviderConfig
-    baseUrl:  cfg.openaiBaseUrl,         // optional (defaults to https://api.openai.com/v1)
-    model:    cfg.openaiModel            // optional (defaults in providerFactory)
-  };
+      const openaiCfg = {
+        provider: 'openai',
+        apiKey: cfg.openaiApiKey,          // <-- from index.js setProviderConfig
+        baseUrl: cfg.openaiBaseUrl,         // optional (defaults to https://api.openai.com/v1)
+        model: cfg.openaiModel            // optional (defaults in providerFactory)
+      };
 
-  const openrouterCfg = {
-    provider: 'openrouter',
-    apiKey:   cfg.openrouterApiKey,      // <-- NOTE all-lowercase 'openrouterApiKey'
-    baseUrl:  cfg.baseUrl,               // e.g. https://openrouter.ai/api/v1
-    model:    cfg.model,                 // e.g. meta/llama-3.1-8b-instruct
-    referer:  cfg.referer,
-    title:    cfg.title
-  };
+      const openrouterCfg = {
+        provider: 'openrouter',
+        apiKey: cfg.openrouterApiKey,      // <-- NOTE all-lowercase 'openrouterApiKey'
+        baseUrl: cfg.baseUrl,               // e.g. https://openrouter.ai/api/v1
+        model: cfg.model,                 // e.g. meta/llama-3.1-8b-instruct
+        referer: cfg.referer,
+        title: cfg.title
+      };
 
-  if (mode === 'hybrid-gemini') {
-    state.llmPrimary = createProvider(geminiCfg);
-    state.llmBackup  = createProvider(openaiCfg);
-    state.provider   = createProvider({ provider: 'local-emb' }); // Xenova embeddings
-  } else if (mode === 'hybrid-openai') {
-    state.llmPrimary = createProvider(openaiCfg);
-    state.llmBackup  = createProvider(openrouterCfg);
-    state.provider   = createProvider({ provider: 'local-emb' }); // Xenova embeddings
-  } else if (mode === 'hybrid-openrouter') {
-    state.llmPrimary = createProvider(openrouterCfg);
-    state.llmBackup  = createProvider(openaiCfg);
-    state.provider   = createProvider({ provider: 'local-emb' });
-  } else if (mode === 'gemini') {
-    // Pure Gemini mode
-    const p = createProvider({ provider: 'gemini', apiKey: geminiCfg.apiKey, model: geminiCfg.model });
-    state.llmPrimary = p; state.llmBackup = null; state.provider = p;
-  } else {
-    // single provider (not recommended, but safe fallback)
-    const p = createProvider({ provider: mode, apiKey: openaiCfg.apiKey || openrouterCfg.apiKey });
-    state.llmPrimary = p; state.llmBackup = null; state.provider = p;
-  }
+      if (mode === 'hybrid-gemini') {
+        state.llmPrimary = createProvider(geminiCfg);
+        state.llmBackup = createProvider(openaiCfg);
+        state.provider = createProvider({ provider: 'local-emb' }); // Xenova embeddings
+      } else if (mode === 'hybrid-openai') {
+        state.llmPrimary = createProvider(openaiCfg);
+        state.llmBackup = createProvider(openrouterCfg);
+        state.provider = createProvider({ provider: 'local-emb' }); // Xenova embeddings
+      } else if (mode === 'hybrid-openrouter') {
+        state.llmPrimary = createProvider(openrouterCfg);
+        state.llmBackup = createProvider(openaiCfg);
+        state.provider = createProvider({ provider: 'local-emb' });
+      } else if (mode === 'gemini') {
+        // Pure Gemini mode
+        const p = createProvider({ provider: 'gemini', apiKey: geminiCfg.apiKey, model: geminiCfg.model });
+        state.llmPrimary = p; state.llmBackup = null; state.provider = p;
+      } else {
+        // single provider (not recommended, but safe fallback)
+        const p = createProvider({ provider: mode, apiKey: openaiCfg.apiKey || openrouterCfg.apiKey });
+        state.llmPrimary = p; state.llmBackup = null; state.provider = p;
+      }
 
-  // Determine primary provider name for logging
-  let primaryName = 'unknown';
-  let backupName = 'none';
-  
-  if (mode === 'hybrid-gemini') {
-    primaryName = 'gemini';
-    backupName = 'openai';
-  } else if (mode === 'hybrid-openai') {
-    primaryName = 'openai';
-    backupName = 'openrouter';
-  } else if (mode === 'hybrid-openrouter') {
-    primaryName = 'openrouter';
-    backupName = 'openai';
-  } else if (mode === 'gemini') {
-    primaryName = 'gemini';
-  } else if (mode.includes('openai')) {
-    primaryName = 'openai';
-  } else if (mode.includes('openrouter')) {
-    primaryName = 'openrouter';
-  }
+      // Determine primary provider name for logging
+      let primaryName = 'unknown';
+      let backupName = 'none';
 
-  post('ai:log', {
-    message: `LLM primary=${primaryName}; backup=${backupName}; embeddings=Xenova`
-  });
-  post('ai:log', { message: `cfg keys -> gemini:${!!cfg.geminiApiKey} openai:${!!cfg.openaiApiKey} openrouter:${!!cfg.openrouterApiKey}` });
+      if (mode === 'hybrid-gemini') {
+        primaryName = 'gemini';
+        backupName = 'openai';
+      } else if (mode === 'hybrid-openai') {
+        primaryName = 'openai';
+        backupName = 'openrouter';
+      } else if (mode === 'hybrid-openrouter') {
+        primaryName = 'openrouter';
+        backupName = 'openai';
+      } else if (mode === 'gemini') {
+        primaryName = 'gemini';
+      } else if (mode.includes('openai')) {
+        primaryName = 'openai';
+      } else if (mode.includes('openrouter')) {
+        primaryName = 'openrouter';
+      }
 
-  return;
-}
+      post('ai:log', {
+        message: `LLM primary=${primaryName}; backup=${backupName}; embeddings=Xenova`
+      });
+      post('ai:log', { message: `cfg keys -> gemini:${!!cfg.geminiApiKey} openai:${!!cfg.openaiApiKey} openrouter:${!!cfg.openrouterApiKey}` });
 
-    if (msg?.type === 'debug:forceBackup') { state.llmDisabledUntil = Date.now() + 5*60*1000; post('ai:log',{message:'Primary LLM forced into cooldown'}); return; }
+      return;
+    }
+
+    if (msg?.type === 'debug:forceBackup') { state.llmDisabledUntil = Date.now() + 5 * 60 * 1000; post('ai:log', { message: 'Primary LLM forced into cooldown' }); return; }
 
     if (msg?.type === 'context:add') {
       const { requestId, classId, sourceId, segments } = msg.payload || {};
@@ -994,6 +1055,61 @@ parentPort.on('message', async (msg) => {
 
     if (msg?.type === 'query') {
       const { id, query, opts } = msg.payload;
+
+      // Check if streaming is requested
+      if (opts?.stream === true) {
+        try {
+          // First get context snippets (non-streaming part)
+          const contextResult = await answerQueryFast(query, { ...opts, mode: 'snippets' });
+          const { snippets, cached } = contextResult;
+          const useExtra = opts.useExtra === true;
+
+          // Build the prompt
+          const prompt = useExtra
+            ? `You are a knowledgeable assistant helping with lecture questions. You have access to class snippets AND your general knowledge.
+
+Query: ${query}
+
+Class Snippets (for context):
+${snippets || '(No snippets available)'}
+
+Instructions:
+- Use the class snippets to ground your answer in what was discussed in the lecture.
+- You may use your general knowledge to provide additional context, explanations, or clarifications that go beyond the snippets.
+- Clearly distinguish between what's from the lecture content and what's from your general knowledge if relevant.
+- Provide a comprehensive, helpful answer.`
+            : `You are an assistant answering based on class snippets.
+Query: ${query}
+Snippets:
+${snippets}
+
+Answer succinctly. If insufficient context, say so.`;
+
+          // Send initial metadata
+          post('ai:query:start', { id, snippets, cached, useExtra });
+
+          // Stream the response
+          let fullAnswer = '';
+          try {
+            for await (const chunk of llmStreamCall('summarizeStream', prompt, buildPromptContext())) {
+              fullAnswer += chunk;
+              post('ai:query:chunk', { id, chunk });
+            }
+            // Send completion message
+            post('ai:query:done', { id, answer: fullAnswer, mode: 'qa' });
+          } catch (streamError) {
+            // If streaming fails, fall back to non-streaming
+            post('ai:query:chunk', { id, chunk: '\n[Streaming failed, generating full response...]\n' });
+            const fallbackAnswer = await llmCall('summarize', prompt, buildPromptContext());
+            post('ai:query:done', { id, answer: fallbackAnswer, mode: 'qa' });
+          }
+        } catch (e) {
+          post('ai:query:error', { id, error: String(e?.message ?? e) });
+        }
+        return;
+      }
+
+      // Non-streaming mode (original behavior)
       const result = await answerQueryFast(query, opts);
       post('ai:query:result', { id, ...result });
       return;

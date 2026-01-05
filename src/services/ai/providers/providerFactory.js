@@ -3,7 +3,7 @@
 
 // Import Vercel AI SDK components
 const { google } = require('@ai-sdk/google');
-const { generateText } = require('ai');
+const { generateText, streamText } = require('ai');
 
 function stripMarkdownCodeFences(text = '') {
   return text.replace(/```(?:json)?\s*([\s\S]*?)```/gi, (_, body) => body || '').trim();
@@ -440,8 +440,29 @@ function geminiProvider(cfg) {
     return content;
   };
 
+  // Streaming version of summarize for Q&A responses
+  const summarizeStream = async function* (text, context = {}) {
+    console.log('[GEMINI] Starting streaming response, text length:', text.length);
+    try {
+      const result = await streamText({
+        model: geminiModel,
+        system: buildSummarySystemPrompt(context),
+        prompt: text,
+        temperature: 0.3
+      });
+
+      for await (const chunk of result.textStream) {
+        yield chunk;
+      }
+      console.log('[GEMINI] Streaming completed');
+    } catch (error) {
+      console.error('[GEMINI] Stream error:', error.message);
+      throw new Error(`Gemini stream failed: ${error.message}`);
+    }
+  };
+
   const embed = async () => { throw new Error('Embeddings not provided by Gemini provider here'); };
-  return { summarize, extractActions, keywords, embed, lostRecap };
+  return { summarize, summarizeStream, extractActions, keywords, embed, lostRecap };
 }
 
 /* ---------------- Hybrids ---------------- */
@@ -452,6 +473,7 @@ function hybridGemini(cfg) { return combine(xenovaEmbeddingsProvider(), geminiPr
 function combine(emb, llm) {
   return {
     summarize: llm.summarize,
+    summarizeStream: llm.summarizeStream, // Streaming support
     extractActions: llm.extractActions,
     keywords: llm.keywords,
     lostRecap: llm.lostRecap

@@ -37,7 +37,6 @@ function App() {
   const {
     isRecording,
     micGain,
-    sampleRateWarning,
     startRecording,
     stopRecording,
     updateMicGain,
@@ -47,6 +46,7 @@ function App() {
     summary,
     isProcessing,
     queryAI,
+    queryAIStream,
   } = useAIAnalysis();
 
   const {
@@ -125,7 +125,6 @@ function App() {
         isMuted={isMuted}
         onMutedChange={setIsMuted}
         onRecordToggle={handleRecordToggle}
-        sampleRateWarning={sampleRateWarning}
       />
 
       {/* Main Content */}
@@ -169,9 +168,10 @@ function App() {
                 <ResizableHandle withHandle className="w-1 bg-white/10 hover:bg-white/20" />
 
                 {/* Right Column: Chat */}
-                <ResizablePanel defaultSize={40} minSize={25}>
+                <ResizablePanel defaultSize={40} minSize={35}>
                   <ChatPanel
                     onQueryAI={queryAI}
+                    onQueryAIStream={queryAIStream}
                     isVisible={true}
                     onToggle={() => { }}
                     onHide={() => togglePanel('chat')}

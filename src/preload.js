@@ -126,6 +126,14 @@ contextBridge.exposeInMainWorld("ai", {
   onLog: (cb) => on("ai:log", (_e, p) => cb(p)),
   availability: () => ipcRenderer.invoke("get-ai-availability"),
   ask: (query, opts) => ipcRenderer.invoke("ai:query", { query, opts }),
+
+  // Streaming query support
+  askStream: (query, opts, requestId) => ipcRenderer.invoke("ai:query-stream", { query, opts, requestId }),
+  onStreamStart: (cb) => on("ai:stream-start", (_e, p) => cb(p)),
+  onStreamChunk: (cb) => on("ai:stream-chunk", (_e, p) => cb(p)),
+  onStreamDone: (cb) => on("ai:stream-done", (_e, p) => cb(p)),
+  onStreamError: (cb) => on("ai:stream-error", (_e, p) => cb(p)),
+
   selftest: (segments) => ipcRenderer.invoke("ai:selftest", { segments }),
   lostRecap: (payload) => ipcRenderer.invoke("ai:lost-recap", payload),
   cleanupTranscript: (text) => ipcRenderer.invoke("ai:cleanup-transcript", { text }),

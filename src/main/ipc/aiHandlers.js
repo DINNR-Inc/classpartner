@@ -57,6 +57,59 @@ function setupAiHandlers() {
     }
   });
 
+  // AI streaming query - uses events to send chunks to renderer
+  ipcMain.handle('ai:query-stream', async (evt, { query, opts, requestId }) => {
+    if (!services.aiPipeline) {
+      evt.sender.send('ai:stream-error', { requestId, error: 'AI pipeline not ready' });
+      return { success: false, error: 'AI pipeline not ready' };
+    }
+
+    try {
+      const result = await services.aiPipeline.queryStream(query, opts, {
+        onStart: (metadata) => {
+          evt.sender.send('ai:stream-start', { requestId, ...metadata });
+        },
+        onChunk: (chunk, fullText) => {
+          evt.sender.send('ai:stream-chunk', { requestId, chunk, fullText });
+        },
+        onDone: (result) => {
+          evt.sender.send('ai:stream-done', { requestId, ...result });
+
+          // Save Q&A interaction to database
+          if (result.answer && session.currentSessionId) {
+            try {
+              ensureTranscriptStorage();
+              const qaInteraction = {
+                sessionId: session.currentSessionId,
+                recordId: session.currentSessionMeta?.recordId || null,
+                question: query,
+                answer: result.answer,
+                context: result.context || null,
+                markerMs: Date.now() - (session.currentSessionStartedAt || Date.now()),
+                metadata: {
+                  relevantSegments: result.relevantSegments?.length || 0,
+                  contextUsed: Boolean(result.context),
+                  streaming: true,
+                },
+              };
+              services.transcriptStorage.saveQAInteraction(qaInteraction);
+            } catch (saveError) {
+              console.error('[AI STREAM] Failed to save Q&A interaction:', saveError);
+            }
+          }
+        },
+        onError: (error) => {
+          evt.sender.send('ai:stream-error', { requestId, error: error.message });
+        },
+      });
+
+      return { success: true, requestId };
+    } catch (e) {
+      evt.sender.send('ai:stream-error', { requestId, error: String(e?.message ?? e) });
+      return { success: false, error: String(e?.message ?? e) };
+    }
+  });
+
   // Document analysis
   ipcMain.handle('ai:doc-analyse', async (_evt, payload = {}) => {
     try {
