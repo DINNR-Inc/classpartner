@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import type { AIUpdate } from '../types/electron';
 
 export function useAIAnalysis() {
-  const [summary, setSummary] = useState('');
+  const [latestUpdate, setLatestUpdate] = useState<AIUpdate | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -12,7 +12,7 @@ export function useAIAnalysis() {
     // Listen for AI updates
     window.ai.onUpdate((payload: AIUpdate) => {
       if (payload.summary) {
-        setSummary(payload.summary);
+        setLatestUpdate(payload);
       }
       setIsProcessing(false);
     });
@@ -52,7 +52,7 @@ export function useAIAnalysis() {
   }, []);
 
   return {
-    summary,
+    latestUpdate,
     isProcessing,
     error,
     queryAI,
