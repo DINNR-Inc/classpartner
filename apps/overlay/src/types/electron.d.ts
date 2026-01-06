@@ -67,6 +67,12 @@ declare global {
       onUpdate: (callback: (payload: AIUpdate) => void) => void;
       onLog: (callback: (logData: any) => void) => void;
       onError: (callback: (errorData: any) => void) => void;
+      // Streaming support
+      askStream?: (query: string, opts: any, requestId: string) => Promise<{ success: boolean; requestId?: string; error?: string }>;
+      onStreamStart: (callback: (data: any) => void) => () => void;
+      onStreamChunk: (callback: (data: any) => void) => () => void;
+      onStreamDone: (callback: (data: any) => void) => () => void;
+      onStreamError: (callback: (data: any) => void) => () => void;
     };
     api: {
       invoke: (channel: string, data?: any) => Promise<any>;

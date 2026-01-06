@@ -38,7 +38,6 @@ function App() {
   const {
     isRecording,
     micGain,
-    sampleRateWarning,
     startRecording,
     stopRecording,
     updateMicGain,
@@ -48,6 +47,7 @@ function App() {
     latestUpdate,
     isProcessing,
     queryAI,
+    queryAIStream,
   } = useAIAnalysis();
 
   const {
@@ -228,7 +228,6 @@ Please provide a brief, clear recap of the main points that were just discussed.
         audioSource={audioSource}
         onAudioSourceChange={handleAudioSourceChange}
         onRecordToggle={handleRecordToggle}
-        sampleRateWarning={sampleRateWarning}
       />
 
       {/* Main Content */}
@@ -272,9 +271,10 @@ Please provide a brief, clear recap of the main points that were just discussed.
                 <ResizableHandle withHandle className="w-1 bg-white/10 hover:bg-white/20" />
 
                 {/* Right Column: Chat */}
-                <ResizablePanel defaultSize={40} minSize={25}>
+                <ResizablePanel defaultSize={40} minSize={35}>
                   <ChatPanel
                     onQueryAI={queryAI}
+                    onQueryAIStream={queryAIStream}
                     isVisible={true}
                     onToggle={() => { }}
                     onHide={() => togglePanel('chat')}
