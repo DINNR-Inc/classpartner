@@ -26,6 +26,9 @@ import { useState, useCallback, useRef, useEffect } from 'react';
  * For production use with critical audio quality requirements, consider integrating
  * a professional-grade resampler library (e.g., libsamplerate-js).
  */
+// Audio capture modes
+type AudioCaptureMode = 'system' | 'microphone';
+
 class AudioService {
   private mediaStream: MediaStream | null = null;
   private audioContext: AudioContext | null = null;
@@ -35,6 +38,7 @@ class AudioService {
   private isRecording = false;
   private actualSampleRate: number = 16000;
   private needsResampling: boolean = false;
+  private currentMode: AudioCaptureMode = 'microphone'; // Default to microphone
 
   // Bluetooth/device change handling
   private currentDeviceId?: string;
@@ -149,90 +153,207 @@ class AudioService {
   }
 
 
-  async startRecording(deviceId?: string, micGain: number = 1.0): Promise<boolean> {
+  /**
+   * Start audio recording with specified mode
+   */
+  async startRecording(deviceId?: string, micGain: number = 1.0, mode?: AudioCaptureMode): Promise<boolean> {
     try {
-      this.currentDeviceId = deviceId;
+      if (this.isRecording) return false;
 
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          deviceId: deviceId ? { exact: deviceId } : undefined,
-          channelCount: 1,
-          sampleRate: 16000,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
+      // Use provided mode or fall back to current mode
+      const captureMode = mode || this.currentMode;
+      this.currentMode = captureMode;
 
-      // Bluetooth warmup: wait 200ms for device to stabilize
-      await new Promise(resolve => setTimeout(resolve, 200));
-
-      // Use ScriptProcessor for audio processing
-      this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)({
-        sampleRate: 16000,
-      });
-
-      // Detect actual sample rate (may differ from requested due to hardware constraints)
-      this.actualSampleRate = this.audioContext.sampleRate;
-      this.needsResampling = this.actualSampleRate !== 16000;
-
-      // Log audio configuration
-      if (this.needsResampling) {
-        console.warn(
-          `[AUDIO] Sample rate mismatch: requested 16000Hz, got ${this.actualSampleRate}Hz. ` +
-          `Resampling will be applied. This typically occurs with Bluetooth headphones.`
-        );
+      // Route to appropriate capture method
+      if (captureMode === 'system') {
+        return await this.startSystemAudioCapture(micGain);
       } else {
-        console.log(`[AUDIO] Using native sample rate: ${this.actualSampleRate}Hz`);
+        return await this.startMicrophoneCapture(deviceId, micGain);
       }
-
-      // Setup AudioContext state recovery (macOS suspends on Bluetooth changes)
-      this.setupAudioContextRecovery();
-
-      // Setup device change detection
-      this.setupDeviceChangeDetection();
-
-      this.source = this.audioContext.createMediaStreamSource(this.mediaStream);
-      this.gainNode = this.audioContext.createGain();
-      this.gainNode.gain.value = micGain;
-      this.processor = this.audioContext.createScriptProcessor(1024, 1, 1);
-
-      // Setup track ended handlers (for device disconnection)
-      this.setupTrackEndedHandlers();
-
-      this.processor.onaudioprocess = (event) => {
-        const inputBuffer = event.inputBuffer;
-        const rawInputData = inputBuffer.getChannelData(0);
-
-        // Resample to 16kHz if needed (e.g., AirPods forcing 8kHz)
-        const inputData = this.needsResampling
-          ? this.resample(rawInputData, this.actualSampleRate, 16000)
-          : rawInputData;
-
-        // Convert to PCM16
-        const pcmData = new Int16Array(inputData.length);
-        for (let i = 0; i < inputData.length; i++) {
-          const sample = Math.max(-1, Math.min(1, inputData[i]));
-          pcmData[i] = sample < 0 ? (sample * 32768) | 0 : (sample * 32767) | 0;
-        }
-
-        // Send to Deepgram via Electron
-        if (window.electronAPI) {
-          window.electronAPI.sendAudioData(Array.from(new Uint8Array(pcmData.buffer)));
-        }
-      };
-
-      this.source.connect(this.gainNode);
-      this.gainNode.connect(this.processor);
-      this.processor.connect(this.audioContext.destination);
-
-      this.isRecording = true;
-      this.reconnectAttempts = 0; // Reset reconnect counter on successful start
-      return true;
     } catch (error) {
       console.error('Failed to start recording:', error);
       return false;
     }
+  }
+
+  /**
+   * Start microphone capture (traditional recording)
+   */
+  private async startMicrophoneCapture(deviceId?: string, micGain: number = 1.0): Promise<boolean> {
+    this.currentDeviceId = deviceId;
+
+    this.mediaStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        deviceId: deviceId ? { exact: deviceId } : undefined,
+        channelCount: 1,
+        sampleRate: 16000,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
+
+    // Bluetooth warmup: wait 200ms for device to stabilize
+    await new Promise(resolve => setTimeout(resolve, 200));
+
+    await this.setupAudioProcessing(micGain);
+    return true;
+  }
+
+  /**
+   * Start system audio capture (loopback for online lectures)
+   * Uses electron-audio-loopback package which leverages ScreenCaptureKit on macOS
+   *
+   * Supported platforms:
+   * - macOS 12.3+ (via ScreenCaptureKit)
+   * - Windows 10+
+   * - Linux (with PulseAudio)
+   *
+   * Note: First time usage on macOS will prompt for screen recording permission
+   */
+  private async startSystemAudioCapture(micGain: number = 1.0): Promise<boolean> {
+    try {
+      // Check if electronAPI is available
+      if (!window.electronAPI?.enableLoopbackAudio || !window.electronAPI?.disableLoopbackAudio) {
+        throw new Error('System audio loopback not available. Please update your Electron app.');
+      }
+
+      // Enable loopback audio mode
+      await window.electronAPI.enableLoopbackAudio();
+
+      // Request display media with audio
+      // On macOS, this will trigger the screen recording permission prompt (first time only)
+      // The user should select any screen/window - we only need the audio stream
+      this.mediaStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true, // Required by the API
+        audio: true  // This will be the system audio
+      });
+
+      // Disable loopback audio mode (cleanup)
+      await window.electronAPI.disableLoopbackAudio();
+
+      // Remove video track (we only want audio)
+      const videoTracks = this.mediaStream.getVideoTracks();
+      videoTracks.forEach(track => {
+        track.stop();
+        this.mediaStream!.removeTrack(track);
+      });
+
+      // Verify we got an audio track
+      const audioTracks = this.mediaStream.getAudioTracks();
+      if (audioTracks.length === 0) {
+        throw new Error('No audio track captured.\n\nPlease ensure:\n1. You selected a screen/window\n2. Screen recording permission is granted in System Settings');
+      }
+
+      await this.setupAudioProcessing(micGain);
+      return true;
+    } catch (error: any) {
+      console.error('[AudioService] System audio capture failed:', error);
+
+      // Cleanup: disable loopback mode if it was enabled
+      try {
+        if (window.electronAPI?.disableLoopbackAudio) {
+          await window.electronAPI.disableLoopbackAudio();
+        }
+      } catch (cleanupError) {
+        console.warn('[AudioService] Failed to cleanup loopback mode:', cleanupError);
+      }
+
+      // Handle specific errors
+      if (error.name === 'NotAllowedError') {
+        throw new Error(
+          'Screen recording permission denied.\n\n' +
+          'To use system audio mode:\n' +
+          '1. Grant screen recording permission when prompted\n' +
+          '2. Or enable it in System Settings > Privacy & Security > Screen Recording\n' +
+          '3. Restart the app after granting permission\n\n' +
+          'Alternatively, use Microphone mode in Settings.'
+        );
+      }
+
+      if (error.name === 'NotSupportedError') {
+        throw new Error(
+          'System audio capture is not supported on this system.\n\n' +
+          'Requirements:\n' +
+          '- macOS 12.3+ (Monterey or later)\n' +
+          '- Windows 10+\n' +
+          '- Linux with PulseAudio\n\n' +
+          'Please switch to Microphone mode in Settings.'
+        );
+      }
+
+      // Generic error
+      throw new Error(`System audio capture failed: ${error.message}\n\nPlease try Microphone mode in Settings.`);
+    }
+  }
+
+  /**
+   * Setup audio processing pipeline (common for both modes)
+   */
+  private async setupAudioProcessing(micGain: number = 1.0): Promise<void> {
+    // Use ScriptProcessor for audio processing
+    this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)({
+      sampleRate: 16000,
+    });
+
+    // Detect actual sample rate (may differ from requested due to hardware constraints)
+    this.actualSampleRate = this.audioContext.sampleRate;
+    this.needsResampling = this.actualSampleRate !== 16000;
+
+    // Log audio configuration
+    if (this.needsResampling) {
+      console.warn(
+        `[AUDIO] Sample rate mismatch: requested 16000Hz, got ${this.actualSampleRate}Hz. ` +
+        `Resampling will be applied. This typically occurs with Bluetooth headphones.`
+      );
+    } else {
+      console.log(`[AUDIO] Using native sample rate: ${this.actualSampleRate}Hz`);
+    }
+
+    // Setup AudioContext state recovery (macOS suspends on Bluetooth changes)
+    this.setupAudioContextRecovery();
+
+    // Setup device change detection (microphone mode only)
+    if (this.currentMode === 'microphone') {
+      this.setupDeviceChangeDetection();
+    }
+
+    this.source = this.audioContext.createMediaStreamSource(this.mediaStream!);
+    this.gainNode = this.audioContext.createGain();
+    this.gainNode.gain.value = micGain;
+    this.processor = this.audioContext.createScriptProcessor(1024, 1, 1);
+
+    // Setup track ended handlers (for device disconnection)
+    this.setupTrackEndedHandlers();
+
+    this.processor.onaudioprocess = (event) => {
+      const inputBuffer = event.inputBuffer;
+      const rawInputData = inputBuffer.getChannelData(0);
+
+      // Resample to 16kHz if needed (e.g., AirPods forcing 8kHz)
+      const inputData = this.needsResampling
+        ? this.resample(rawInputData, this.actualSampleRate, 16000)
+        : rawInputData;
+
+      // Convert to PCM16
+      const pcmData = new Int16Array(inputData.length);
+      for (let i = 0; i < inputData.length; i++) {
+        const sample = Math.max(-1, Math.min(1, inputData[i]));
+        pcmData[i] = sample < 0 ? (sample * 32768) | 0 : (sample * 32767) | 0;
+      }
+
+      // Send to Deepgram via Electron
+      if (window.electronAPI) {
+        window.electronAPI.sendAudioData(Array.from(new Uint8Array(pcmData.buffer)));
+      }
+    };
+
+    this.source.connect(this.gainNode);
+    this.gainNode.connect(this.processor);
+    this.processor.connect(this.audioContext.destination);
+
+    this.isRecording = true;
+    this.reconnectAttempts = 0; // Reset reconnect counter on successful start
   }
 
   getSampleRateInfo(): { actualRate: number; needsResampling: boolean } {
@@ -412,9 +533,9 @@ class AudioService {
         this.mediaStream = null;
       }
 
-      // Attempt to restart
+      // Attempt to restart (preserve mode)
       if (wasRecording) {
-        const success = await this.startRecording(deviceId, currentGain);
+        const success = await this.startRecording(deviceId, currentGain, this.currentMode);
 
         if (success) {
           console.log('[AudioService] Reconnection successful');
@@ -453,11 +574,27 @@ export function useRecording() {
     }
 
     try {
-      // Check microphone permission
-      const hasPermission = await audioServiceRef.current.requestMicrophonePermission();
-      if (!hasPermission) {
-        throw new Error('Microphone permission denied');
+      // Get audio mode from settings
+      let audioMode: 'system' | 'microphone' = 'microphone'; // Default
+      if ((window as any).audioMode) {
+        try {
+          const mode = await (window as any).audioMode.getMode();
+          if (mode === 'system' || mode === 'microphone') {
+            audioMode = mode;
+          }
+        } catch (error) {
+          console.warn('[Recording] Failed to get audio mode from settings, using default (microphone):', error);
+        }
       }
+
+      // Check permission based on mode
+      if (audioMode === 'microphone') {
+        const hasPermission = await audioServiceRef.current.requestMicrophonePermission();
+        if (!hasPermission) {
+          throw new Error('Microphone permission denied');
+        }
+      }
+      // For system audio, permission will be requested during getDisplayMedia()
 
       // Start Deepgram transcription
       const result = await window.transcription.start();
@@ -467,8 +604,8 @@ export function useRecording() {
 
       setCurrentSessionId(result.sessionId || null);
 
-      // Start audio recording
-      const audioStarted = await audioServiceRef.current.startRecording(deviceId, micGain);
+      // Start audio recording with mode
+      const audioStarted = await audioServiceRef.current.startRecording(deviceId, micGain, audioMode);
       if (!audioStarted) {
         await window.electronAPI.stopTranscription();
         throw new Error('Failed to start audio recording');
@@ -502,8 +639,7 @@ export function useRecording() {
 
       // Stop Deepgram transcription
       if (window.electronAPI) {
-        const result = await window.electronAPI.stopTranscription();
-        console.log('Session ended:', result);
+        await window.electronAPI.stopTranscription();
       }
 
       setCurrentSessionId(null);

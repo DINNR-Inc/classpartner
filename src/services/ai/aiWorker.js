@@ -24,6 +24,7 @@ const state = {
   // session tracking
   currentSessionId: null,
   currentClassId: null,
+  firstSummaryOfSession: true,      // track if this is the first summary of the session
 
   // summarization cadence
   lastSummaryAt: 0,
@@ -137,12 +138,61 @@ function resetSessionBuffers() {
   state.normCache = [];
   state.contextSegments = [];
   state.lastSummaryAt = 0;
+  state.firstSummaryOfSession = true;
 }
 
-function buildContextPrimer(maxChars = 1200) {
+function buildContextPrimer(maxChars = 500) {
+  // Reduced from 1200 to 500 to prevent document context from dominating insights
+  // Documents should enhance lecture content, not overwhelm it
   if (!state.contextSegments.length) return '';
   const combined = state.contextSegments.map((seg) => seg.text).join('\n\n');
   return combined.slice(0, maxChars);
+}
+
+function getRelevantDocumentContext(lectureText, maxChars = 500) {
+  // Use BM25 keyword matching to find document segments relevant to the current lecture content
+  // Only includes document context when it's actually related to what's being discussed
+  if (!state.contextSegments.length) return { context: '', segmentCount: 0 };
+  if (!lectureText || lectureText.length < 50) return { context: '', segmentCount: 0 };
+
+  // Tokenize lecture text to get query terms
+  const queryTerms = tokenize(lectureText);
+  if (queryTerms.length === 0) return { context: '', segmentCount: 0 };
+
+  // Calculate average document length for BM25
+  const avgDocLength = state.contextSegments.length > 0
+    ? state.contextSegments.reduce((sum, seg) => sum + tokenize(seg.text || '').length, 0) / state.contextSegments.length
+    : 50;
+
+  // Score each document segment using BM25
+  const scoredSegments = state.contextSegments.map(seg => ({
+    segment: seg,
+    score: bm25Score(queryTerms, seg.text, avgDocLength)
+  }));
+
+  // Filter for relevance (threshold: 0.5) and sort by score
+  const relevantThreshold = 0.5;
+  const relevantSegments = scoredSegments
+    .filter(item => item.score > relevantThreshold)
+    .sort((a, b) => b.score - a.score);
+
+  if (relevantSegments.length === 0) return { context: '', segmentCount: 0 };
+
+  // Concatenate top relevant segments up to maxChars
+  let combined = '';
+  let segmentCount = 0;
+  for (const item of relevantSegments) {
+    const segText = item.segment.text + '\n\n';
+    if (combined.length + segText.length > maxChars) break;
+    combined += segText;
+    segmentCount++;
+  }
+
+  return {
+    context: combined.trim(),
+    segmentCount,
+    topScore: relevantSegments[0]?.score || 0
+  };
 }
 
 function randomRequestId(prefix) {
@@ -331,10 +381,46 @@ async function maybeSummarize() {
   if (t - state.lastSummaryAt < state.minSummarizeEveryMs) return;
 
   const lectureText = getRollingText();
-  const primer = buildContextPrimer();
-  const text = primer ? `${primer}\n\n${lectureText}`.trim() : lectureText;
+
+  // Require minimum live transcript (300 chars = ~1-2 minutes of speech)
+  // This ensures insights are lecture-focused, with documents enhancing rather than dominating
+  if (lectureText.length < 300) return;
+
+  // Smart document context inclusion:
+  // - First summary: Full document introduction (1200 chars)
+  // - Subsequent summaries: Only relevant document segments (BM25 matching, max 500 chars)
+  let documentContext = '';
+  let documentContextUsed = false;
+  let documentSegmentCount = 0;
+  let isFirstSummary = state.firstSummaryOfSession;
+
+  if (state.firstSummaryOfSession) {
+    // First summary: introduce document comprehensively
+    documentContext = buildContextPrimer(1200);
+    if (documentContext) {
+      documentContextUsed = true;
+      documentSegmentCount = state.contextSegments.length;
+      post('ai:log', {
+        message: `First summary: including full document context (${documentContext.length} chars, ${documentSegmentCount} segments)`
+      });
+    }
+    state.firstSummaryOfSession = false;
+  } else {
+    // Subsequent summaries: only include document when relevant to lecture
+    const relevanceResult = getRelevantDocumentContext(lectureText, 500);
+    documentContext = relevanceResult.context;
+    documentSegmentCount = relevanceResult.segmentCount;
+    documentContextUsed = documentContext.length > 0;
+
+    if (documentContextUsed) {
+      post('ai:log', {
+        message: `Document context relevant (BM25: ${relevanceResult.topScore.toFixed(2)}): including ${documentSegmentCount} segments (${documentContext.length} chars)`
+      });
+    }
+  }
+
+  const text = documentContext ? `${documentContext}\n\n${lectureText}`.trim() : lectureText;
   if (!text) return;
-  if (!primer && text.length < 80) return;
 
   // throttle window starts even if downstream fails
   state.lastSummaryAt = t;
@@ -355,6 +441,10 @@ async function maybeSummarize() {
       keywords,
       promptContext,
       ts: t,
+      // Metadata for UI to highlight document-enhanced insights
+      documentContextUsed,
+      documentSegmentCount,
+      isFirstSummary,
     });
   } catch (e) {
     post('ai:error', { where: 'maybeSummarize', message: String(e?.message ?? e) });
@@ -401,7 +491,7 @@ async function rerankResults(query, hits, topN = 20) {
     // Score each segment with cross-encoder
     for (const [_score, item, source] of topHits) {
       const seg = source === 'memory' || source === 'recent' ? state.segments[item] : item;
-      if (!seg?.text) {
+      if (!seg?.text || typeof seg.text !== 'string') {
         rerankedScores.push([0, item, source]);
         continue;
       }

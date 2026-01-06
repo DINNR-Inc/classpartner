@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { House, BookOpen, Settings2, Utensils, Sparkles } from "lucide-react";
+import { House, BookOpen, Settings2, Sparkles } from "lucide-react";
+import Image from "next/image";
 import { NavMain, type NavItem } from "@/components/sidebar/nav-main";
 import {
   Sidebar,
@@ -41,13 +42,25 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" tooltip="Classpartner" className="data-[size=lg]:group-data-[collapsible=icon]:justify-center data-[size=lg]:group-data-[collapsible=icon]:!p-0">
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <Utensils className="size-4" />
-              </div>
-              <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                <span className="truncate font-semibold">Classpartner</span>
-                <span className="truncate text-xs text-muted-foreground">Education</span>
+            <SidebarMenuButton size="lg" tooltip="ClassPartner" className="data-[size=lg]:group-data-[collapsible=icon]:justify-center data-[size=lg]:group-data-[collapsible=icon]:!p-0 hover:bg-transparent hover:text-foreground active:bg-transparent focus:bg-transparent data-[active=true]:bg-transparent cursor-default pointer-events-none">
+              <div className="flex items-center gap-2">
+                {/* Light mode logo (black) */}
+                <Image
+                  src="/logo-light.svg"
+                  alt="ClassPartner"
+                  width={24}
+                  height={24}
+                  className="dark:hidden"
+                />
+                {/* Dark mode logo (white) */}
+                <Image
+                  src="/logo-dark.svg"
+                  alt="ClassPartner"
+                  width={24}
+                  height={24}
+                  className="hidden dark:block"
+                />
+                <span className="font-semibold text-sm text-foreground group-data-[collapsible=icon]:hidden">ClassPartner</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>

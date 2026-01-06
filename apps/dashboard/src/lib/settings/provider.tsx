@@ -17,6 +17,8 @@ export type GeneralSettings = {
   analyticsOptIn: boolean;
   accentHex: string;
   timeFormat?: "12h" | "24h";
+  audioMode?: "system" | "microphone"; // Audio capture mode
+  selectedMicrophoneId?: string | null; // Selected microphone device ID
 };
 
 const DEFAULT_SETTINGS: GeneralSettings = {
@@ -30,6 +32,8 @@ const DEFAULT_SETTINGS: GeneralSettings = {
   analyticsOptIn: false,
   accentHex: "#3b82f6",
   timeFormat: "12h",
+  audioMode: "microphone", // Default to microphone mode
+  selectedMicrophoneId: null,
 };
 
 type SettingsContextValue = {
@@ -117,14 +121,19 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       if (snapshot && typeof snapshot === "object" && "generalSettings" in snapshot) {
         const general = (snapshot as { generalSettings?: Partial<GeneralSettings> }).generalSettings;
         if (general && typeof general === "object") {
-          const updated = { ...DEFAULT_SETTINGS, ...general };
-          setSettings(updated);
+          setSettings((prevSettings) => {
+            const updated = { ...DEFAULT_SETTINGS, ...general };
 
-          // Apply changes immediately
-          applyThemeSetting(updated.theme);
-          if (updated.accentHex) {
-            applyAccentColor(updated.accentHex);
-          }
+            // Only apply changes if they actually changed
+            if (updated.theme !== prevSettings.theme) {
+              applyThemeSetting(updated.theme);
+            }
+            if (updated.accentHex && updated.accentHex !== prevSettings.accentHex) {
+              applyAccentColor(updated.accentHex);
+            }
+
+            return updated;
+          });
         }
       }
     });
@@ -137,30 +146,31 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   // Update settings function
   const updateSettings = React.useCallback(
     async (partial: Partial<GeneralSettings>) => {
-      const next = { ...settings, ...partial };
+      // Use functional update to avoid dependency on settings
+      setSettings((prevSettings) => {
+        const next = { ...prevSettings, ...partial };
 
-      if (electronApi?.updateSettings) {
-        try {
-          await electronApi.updateSettings({ generalSettings: next });
-        } catch (error) {
-          console.error("Failed to persist settings to electron-store", error);
-          throw error;
+        // Persist to electron store
+        if (electronApi?.updateSettings) {
+          electronApi.updateSettings({ generalSettings: next }).catch((error) => {
+            console.error("Failed to persist settings to electron-store", error);
+          });
+        } else {
+          console.warn("electronAPI not available - settings will not persist");
         }
-      } else {
-        console.warn("electronAPI not available - settings will not persist");
-      }
 
-      setSettings(next);
+        // Apply changes immediately
+        if (partial.theme !== undefined) {
+          applyThemeSetting(partial.theme);
+        }
+        if (partial.accentHex !== undefined) {
+          applyAccentColor(partial.accentHex);
+        }
 
-      // Apply changes immediately
-      if (partial.theme !== undefined) {
-        applyThemeSetting(partial.theme);
-      }
-      if (partial.accentHex !== undefined) {
-        applyAccentColor(partial.accentHex);
-      }
+        return next;
+      });
     },
-    [electronApi, settings]
+    [electronApi]
   );
 
   const value = React.useMemo(

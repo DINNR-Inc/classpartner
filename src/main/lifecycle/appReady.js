@@ -1,7 +1,7 @@
 // src/main/lifecycle/appReady.js
 // Application ready initialization
 
-const { app, nativeImage } = require('electron');
+const { app, nativeImage, session } = require('electron');
 const path = require('node:path');
 const { loadEnv } = require('../core/environment');
 const { startProxyServer } = require('../services/proxyServerService');
@@ -10,6 +10,7 @@ const { setupIpcHandlers } = require('../ipc');
 const { createDashboardWindow } = require('../windows/dashboard');
 const { createOverlayWindow } = require('../windows/overlay');
 const { registerGlobalShortcuts } = require('./shortcuts');
+const { initMain } = require('electron-audio-loopback');
 
 /**
  * Handle app ready event
@@ -17,6 +18,9 @@ const { registerGlobalShortcuts } = require('./shortcuts');
 async function handleAppReady() {
   // IMPORTANT: Load .env first before using any environment variables
   loadEnv(app);
+
+  // Initialize electron-audio-loopback for system audio capture on macOS/Windows/Linux
+  initMain();
 
   // Start proxy server for API key protection
   await startProxyServer();
@@ -39,6 +43,26 @@ async function handleAppReady() {
 
   // Setup IPC handlers
   setupIpcHandlers();
+
+  // Setup media permissions for screen/audio capture
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+    const allowedPermissions = ['media', 'mediaKeySystem', 'display-capture'];
+    if (allowedPermissions.includes(permission)) {
+      console.log(`[Permissions] Granting permission: ${permission}`);
+      callback(true);
+    } else {
+      console.warn(`[Permissions] Denying permission: ${permission}`);
+      callback(false);
+    }
+  });
+
+  session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+    const allowedPermissions = ['media', 'mediaKeySystem', 'display-capture'];
+    if (allowedPermissions.includes(permission)) {
+      return true;
+    }
+    return false;
+  });
 
   // Create dashboard window on start
   createDashboardWindow();

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, FileText, Loader2, MoreVertical, Settings2, Upload } from "lucide-react";
+import { ArrowRight, FileText, Loader2, Mic, MoreVertical, Settings2 } from "lucide-react";
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -15,11 +15,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useClasses } from "@/lib/classes/provider";
 import { useDashboardData, type TranscriptionRecord } from "@/lib/dashboard/provider";
+import { useTranscriptionLauncher } from "@/lib/transcription/use-launcher";
 
 import type { ClassDashboardDetail } from "@/lib/types/class-dashboard";
 
@@ -67,11 +69,10 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
-  // Upload Audio State
-  const [uploadDialogOpen, setUploadDialogOpen] = React.useState(false);
-  const [uploadFile, setUploadFile] = React.useState<File | null>(null);
-  const [uploadLanguage, setUploadLanguage] = React.useState("en");
-  const [isUploading, setIsUploading] = React.useState(false);
+  // Transcription Launcher
+  const { launch, dialog: launcherDialog, launching } = useTranscriptionLauncher({
+    defaultClassId: detail.classInfo.id,
+  });
 
   // Archive/Delete State
   const [archiveDialogOpen, setArchiveDialogOpen] = React.useState(false);
@@ -79,46 +80,9 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
   const [archiveBusy, setArchiveBusy] = React.useState(false);
   const [deleteClassBusy, setDeleteClassBusy] = React.useState(false);
 
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const handleUploadAudio = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      setUploadFile(file);
-      setUploadDialogOpen(true);
-      // Reset input
-      event.target.value = "";
-    }
-  };
-
-  const startUpload = async () => {
-    if (!uploadFile) return;
-    setIsUploading(true);
-    try {
-      // Simulate processing delay
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      addTranscription({
-        classId: detail.classInfo.id,
-        title: uploadFile.name.replace(/\.[^/.]+$/, ""),
-        createdAt: new Date().toISOString(),
-        status: "in-progress",
-        durationMinutes: 0,
-        summary: "Processing uploaded file...",
-        wordCount: 0,
-      });
-
-      setUploadDialogOpen(false);
-      setUploadFile(null);
-      // Switch to sessions tab
-      handleTabChange("sessions");
-    } catch (error) {
-      console.error("Upload failed", error);
-      alert("Failed to start transcription");
-    } finally {
-      setIsUploading(false);
-    }
-  };
+  // Delete Transcription State
+  const [deleteTranscriptionDialogOpen, setDeleteTranscriptionDialogOpen] = React.useState(false);
+  const [transcriptionToDelete, setTranscriptionToDelete] = React.useState<TranscriptionRecord | null>(null);
 
   // Session Handlers
   const handleRenameSession = React.useCallback((record: TranscriptionRecord) => {
@@ -141,10 +105,17 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
   }, [transcriptions, addTranscription]);
 
   const handleDeleteSession = React.useCallback((record: TranscriptionRecord) => {
-    if (confirm(`Are you sure you want to delete "${record.title}"?`)) {
-      deleteTranscription(record.id);
+    setTranscriptionToDelete(record);
+    setDeleteTranscriptionDialogOpen(true);
+  }, []);
+
+  const confirmDeleteTranscription = React.useCallback(() => {
+    if (transcriptionToDelete) {
+      deleteTranscription(transcriptionToDelete.id);
+      setDeleteTranscriptionDialogOpen(false);
+      setTranscriptionToDelete(null);
     }
-  }, [deleteTranscription]);
+  }, [transcriptionToDelete, deleteTranscription]);
 
   // Settings Handlers
   const openArchiveDialog = () => setArchiveDialogOpen(true);
@@ -252,21 +223,15 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <input
-                type="file"
-                accept="audio/*,video/*"
-                className="hidden"
-                ref={fileInputRef}
-                onChange={handleUploadAudio}
-              />
               <Button
                 size="sm"
                 className="gap-2 rounded-full shadow-sm hover:opacity-90 transition-opacity"
                 style={{ backgroundColor: detail.classInfo.colour, color: '#ffffff' }}
-                onClick={() => fileInputRef.current?.click()}
+                onClick={launch}
+                disabled={launching}
               >
-                <Upload className="h-4 w-4" />
-                Upload Audio
+                {launching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
+                New Transcription
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -294,8 +259,8 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
                 <TabsTrigger value="overview" className="rounded-full px-4">
                   Overview
                 </TabsTrigger>
-                <TabsTrigger value="sessions" className="rounded-full px-4">
-                  Sessions
+                <TabsTrigger value="transcriptions" className="rounded-full px-4">
+                  Transcriptions
                 </TabsTrigger>
                 <TabsTrigger value="notes" className="rounded-full px-4">
                   Notes
@@ -320,7 +285,7 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
                   />
                 </TabsContent>
 
-                <TabsContent value="sessions" className="m-0 focus-visible:outline-none">
+                <TabsContent value="transcriptions" className="m-0 focus-visible:outline-none">
                   <SessionsPanel
                     sessions={detail.sessions}
                     transcriptions={classTranscriptions}
@@ -360,47 +325,8 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
           </div>
         </div>
 
-        {/* Upload Dialog */}
-        <Dialog open={uploadDialogOpen} onOpenChange={setUploadDialogOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Upload audio for transcription</DialogTitle>
-              <DialogDescription>
-                We&apos;ll process the audio and add it to your class sessions.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="flex items-center gap-4 rounded-md border p-4">
-                <FileText className="h-6 w-6 text-primary" />
-                <div className="flex-1 overflow-hidden">
-                  <p className="truncate text-sm font-medium">{uploadFile?.name}</p>
-                  <p className="text-xs text-muted-foreground">{(uploadFile?.size ? (uploadFile.size / 1024 / 1024).toFixed(2) : 0) + " MB"}</p>
-                </div>
-              </div>
-              <div className="grid gap-2">
-                <Label>Spoken Language</Label>
-                <Select value={uploadLanguage} onValueChange={setUploadLanguage}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select language" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="en">English</SelectItem>
-                    <SelectItem value="es">Spanish</SelectItem>
-                    <SelectItem value="fr">French</SelectItem>
-                    <SelectItem value="de">German</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setUploadDialogOpen(false)}>Cancel</Button>
-              <Button onClick={startUpload} disabled={isUploading}>
-                {isUploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Start Processing
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {/* Transcription Launcher Dialog */}
+        {launcherDialog}
 
         {/* Archive / Delete Alerts */}
         <AlertDialog open={archiveDialogOpen} onOpenChange={setArchiveDialogOpen}>
@@ -429,6 +355,21 @@ export default function ClassDashboardPage({ detail }: ClassDashboardPageProps) 
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction onClick={handleDeleteClass} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog open={deleteTranscriptionDialogOpen} onOpenChange={setDeleteTranscriptionDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="text-destructive">Delete this transcription?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action cannot be undone. This will permanently delete &quot;{transcriptionToDelete?.title}&quot; and all associated data.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={confirmDeleteTranscription} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

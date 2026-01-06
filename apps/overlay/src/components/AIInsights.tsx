@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { MoreVertical, EyeOff } from 'lucide-react';
+import { MoreVertical, EyeOff, FileText } from 'lucide-react';
 import { ScrollArea } from './ui/scroll-area';
 import { cn } from '@/lib/utils';
 import {
@@ -8,9 +8,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
+import type { AIUpdate } from '../types/electron';
 
 interface AIInsightsProps {
-  summary: string;
+  latestUpdate: AIUpdate | null;
   isProcessing: boolean;
   onHide?: () => void;
 }
@@ -19,6 +20,9 @@ interface InsightCard {
   id: string;
   content: string;
   timestamp: Date;
+  documentContextUsed?: boolean;
+  documentSegmentCount?: number;
+  isFirstSummary?: boolean;
 }
 
 // Simple markdown parser for bold text
@@ -37,7 +41,7 @@ function parseMarkdown(text: string): React.ReactNode[] {
 }
 
 export function AIInsights({
-  summary,
+  latestUpdate,
   isProcessing,
   onHide,
 }: AIInsightsProps) {
@@ -47,16 +51,20 @@ export function AIInsights({
 
   // Add new insights when summary changes (don't replace, stack them)
   useEffect(() => {
+    const summary = latestUpdate?.summary;
     if (summary && summary !== lastSummaryRef.current && summary.trim()) {
       lastSummaryRef.current = summary;
       const newInsight: InsightCard = {
         id: `insight-${Date.now()}`,
         content: summary,
         timestamp: new Date(),
+        documentContextUsed: latestUpdate?.documentContextUsed,
+        documentSegmentCount: latestUpdate?.documentSegmentCount,
+        isFirstSummary: latestUpdate?.isFirstSummary,
       };
       setInsights(prev => [...prev, newInsight]);
     }
-  }, [summary]);
+  }, [latestUpdate]);
 
   // Auto-scroll to latest
   useEffect(() => {
@@ -125,38 +133,54 @@ export function AIInsights({
               <p className="text-white/25 text-[10px] mt-1">Start recording to generate insights</p>
             </div>
           ) : (
-            insights.map((insight, index) => (
-              <div
-                key={insight.id}
-                className={cn(
-                  "rounded-lg border bg-white/[0.02] p-3 transition-all",
-                  index === insights.length - 1
-                    ? "border-blue-500/30 bg-blue-500/5"
-                    : "border-white/5"
-                )}
-              >
-                {/* Card header */}
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2">
-                    <div className={cn(
-                      "size-1.5 rounded-full",
-                      index === insights.length - 1 ? "bg-blue-400" : "bg-white/30"
-                    )} />
-                    <span className="text-[9px] font-medium text-white/40 uppercase tracking-wide">
-                      Insight #{index + 1}
+            insights.map((insight, index) => {
+              const isLatest = index === insights.length - 1;
+              const hasDocumentContext = insight.documentContextUsed;
+
+              return (
+                <div
+                  key={insight.id}
+                  className={cn(
+                    "rounded-lg border bg-white/[0.02] p-3 transition-all",
+                    isLatest
+                      ? "border-blue-500/30 bg-blue-500/5"
+                      : hasDocumentContext
+                      ? "border-amber-500/20 bg-amber-500/[0.02]"
+                      : "border-white/5",
+                    hasDocumentContext && "border-l-2 border-l-amber-500/40"
+                  )}
+                >
+                  {/* Card header */}
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <div className={cn(
+                        "size-1.5 rounded-full",
+                        isLatest ? "bg-blue-400" : "bg-white/30"
+                      )} />
+                      <span className="text-[9px] font-medium text-white/40 uppercase tracking-wide">
+                        Insight #{index + 1}
+                      </span>
+                      {hasDocumentContext && (
+                        <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20">
+                          <FileText className="size-2.5 text-amber-400" />
+                          <span className="text-[8px] text-amber-400 font-medium">
+                            {insight.isFirstSummary ? 'Document Intro' : `Doc (${insight.documentSegmentCount})`}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <span className="text-[9px] text-white/30">
+                      {formatTime(insight.timestamp)}
                     </span>
                   </div>
-                  <span className="text-[9px] text-white/30">
-                    {formatTime(insight.timestamp)}
-                  </span>
-                </div>
 
-                {/* Card content */}
-                <p className="text-[12px] leading-relaxed text-white/80">
-                  {parseMarkdown(insight.content)}
-                </p>
-              </div>
-            ))
+                  {/* Card content */}
+                  <p className="text-[12px] leading-relaxed text-white/80">
+                    {parseMarkdown(insight.content)}
+                  </p>
+                </div>
+              );
+            })
           )}
         </div>
       </ScrollArea>

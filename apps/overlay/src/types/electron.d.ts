@@ -23,6 +23,9 @@ export interface AIUpdate {
   }>;
   keywords?: string[];
   ts?: number;
+  documentContextUsed?: boolean;
+  documentSegmentCount?: number;
+  isFirstSummary?: boolean;
 }
 
 export interface TranscriptionStartResult {
@@ -50,6 +53,8 @@ declare global {
       onTranscriptionDisconnected: (callback: () => void) => void;
       onConnectionQualityChange: (callback: (quality: ConnectionQuality) => void) => void;
       removeTranscriptionListeners: () => void;
+      enableLoopbackAudio: () => Promise<void>;
+      disableLoopbackAudio: () => Promise<void>;
     };
     transcription: {
       start: () => Promise<TranscriptionStartResult>;
@@ -78,6 +83,11 @@ declare global {
         content?: any;
         filename?: string;
         isBinary?: boolean;
+        error?: string;
+      }>;
+      updateSegmentText: (segmentIds: string[], text: string) => Promise<{
+        success: boolean;
+        updatedCount?: number;
         error?: string;
       }>;
     };

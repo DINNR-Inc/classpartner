@@ -15,10 +15,12 @@ import { useAIAnalysis } from '@/hooks/useAIAnalysis';
 import { useTranscriptCleanup } from '@/hooks/useTranscriptCleanup';
 import { cn } from '@/lib/utils';
 
+type AudioSource = 'system' | 'microphone';
 
 function App() {
-  const [selectedDevice, setSelectedDevice] = useState<string>("");
-  const [isMuted, setIsMuted] = useState(false);
+  const [selectedDevice, _setSelectedDevice] = useState<string>("");
+  const [isMuted, _setIsMuted] = useState(false);
+  const [audioSource, setAudioSource] = useState<AudioSource>('microphone');
 
   // Panel visibility state (transcript always visible)
   const [visiblePanels, setVisiblePanels] = useState({
@@ -30,7 +32,6 @@ function App() {
     interimText,
     finalSegments,
     connectionStatus,
-    connectionQuality,
     error: transcriptionError,
   } = useTranscription();
 
@@ -43,7 +44,7 @@ function App() {
   } = useRecording();
 
   const {
-    summary,
+    latestUpdate,
     isProcessing,
     queryAI,
     queryAIStream,
@@ -58,10 +59,115 @@ function App() {
     reset: resetCleanup,
   } = useTranscriptCleanup();
 
+  // Load initial audio source from settings
+  useEffect(() => {
+    async function loadAudioMode() {
+      if ((window as any).audioMode) {
+        try {
+          const mode = await (window as any).audioMode.getMode();
+          if (mode === 'system' || mode === 'microphone') {
+            setAudioSource(mode);
+          }
+        } catch (error) {
+          console.error('[App] Failed to load audio mode:', error);
+        }
+      }
+    }
+    loadAudioMode();
+  }, []);
+
+  // Handle audio source changes
+  const handleAudioSourceChange = async (source: AudioSource) => {
+    setAudioSource(source);
+
+    // Persist to settings
+    if ((window as any).audioMode) {
+      try {
+        await (window as any).audioMode.setMode(source);
+      } catch (error) {
+        console.error('[App] Failed to save audio mode:', error);
+      }
+    }
+  };
+
   // Sync mute state with mic gain
   useEffect(() => {
     updateMicGain(isMuted ? 0 : 1);
   }, [isMuted, updateMicGain]);
+
+  // Handle "I'm lost" button click
+  const handleLostMoment = useCallback(async () => {
+    if (!isRecording) {
+      console.warn('[App] Cannot trigger lost moment - not recording');
+      return;
+    }
+
+    if (finalSegments.length === 0) {
+      console.warn('[App] No transcript segments to recap');
+      return;
+    }
+
+    try {
+      // Get the last 8 minutes of transcript (roughly 50-150 segments)
+      const recentSegments = finalSegments.slice(-150);
+      const transcriptText = recentSegments
+        .map(seg => seg.text)
+        .join(' ')
+        .trim();
+
+      if (!transcriptText) {
+        console.warn('[App] No transcript text available');
+        return;
+      }
+
+      // Format as a proper prompt for the AI
+      const userPrompt = `I just said "I'm lost" during this lecture. Here's what was just covered in the last few minutes:
+
+${transcriptText}
+
+Please provide a brief, clear recap of the main points that were just discussed. Focus on the key concepts and help me understand what I might have missed. Keep it concise (3-5 sentences).`;
+
+      // Call the AI lostRecap API with properly formatted prompt
+      const result = await (window as any).ai?.lostRecap?.({
+        userPrompt,
+        temperature: 0.3,
+      });
+
+      if (result?.success) {
+        console.log('[App] Lost moment recap generated:', result.result);
+        // TODO: Display the recap in a panel or notification
+        alert(`Lost Moment Recap:\n\n${result.result}`);
+      } else {
+        console.error('[App] Lost moment failed:', result?.error);
+        alert(`Failed to generate recap: ${result?.error || 'Unknown error'}`);
+      }
+    } catch (error) {
+      console.error('[App] Failed to trigger lost moment:', error);
+      alert(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }, [isRecording, finalSegments]);
+
+  // Keyboard shortcut for "I'm lost" (Cmd/Ctrl + L)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'l') {
+        const target = e.target as HTMLElement;
+        const isEditable =
+          target?.isContentEditable ||
+          target?.tagName?.toLowerCase() === 'input' ||
+          target?.tagName?.toLowerCase() === 'textarea' ||
+          target?.tagName?.toLowerCase() === 'select';
+
+        if (isEditable) return;
+
+        e.preventDefault();
+        handleLostMoment();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleLostMoment]);
 
   // Process segments for cleanup when they change (triggers cleanup when minute changes)
   useEffect(() => {
@@ -117,13 +223,10 @@ function App() {
       <HeaderBar
         isRecording={isRecording}
         connectionStatus={connectionStatus}
-        connectionQuality={connectionQuality}
         micGain={micGain}
         onMicGainChange={updateMicGain}
-        selectedDevice={selectedDevice}
-        onDeviceChange={setSelectedDevice}
-        isMuted={isMuted}
-        onMutedChange={setIsMuted}
+        audioSource={audioSource}
+        onAudioSourceChange={handleAudioSourceChange}
         onRecordToggle={handleRecordToggle}
       />
 
@@ -153,7 +256,7 @@ function App() {
                     {/* AI Insights Panel */}
                     <ResizablePanel defaultSize={35} minSize={15}>
                       <AIInsights
-                        summary={summary}
+                        latestUpdate={latestUpdate}
                         isProcessing={isProcessing}
                         onHide={() => togglePanel('aiInsights')}
                       />

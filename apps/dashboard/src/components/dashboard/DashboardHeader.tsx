@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Search, Bell, CalendarDays, NotebookPen, X, BookOpen, Home } from "lucide-react";
+import { Search, NotebookPen, X, BookOpen, Home } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,7 +33,6 @@ export default function DashboardHeader({
   const { updateSettings } = useSettings();
   const { dialog } = useTranscriptionLauncher({ onLaunch: onNewTranscription });
   const router = useRouter();
-  const { state } = useSidebar();
   const { transcriptions } = useDashboardData();
   const { classes } = useClasses();
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -83,23 +82,10 @@ export default function DashboardHeader({
   return (
     <header className="sticky top-0 z-30 bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
       {dialog}
-      <div className="mx-auto max-w-7xl px-4 py-3 flex items-center gap-3">
-        <div
-          className="transition-all duration-200 ease-linear"
-          style={{
-            marginLeft: state === "collapsed" ? "-0.375rem" : "-0.375rem",
-            transform: state === "collapsed" ? "translateX(calc(-8rem + 3.5rem))" : "translateX(0)",
-          }}
-        >
-          <SidebarTrigger className="hover:bg-accent" />
-        </div>
+      <div className="px-4 py-3 flex items-center gap-3">
+        <SidebarTrigger className="hover:bg-accent" />
 
-        <div
-          className="flex-1 flex items-center gap-3 transition-all duration-200 ease-linear"
-          style={{
-            transform: state === "collapsed" ? "translateX(calc(-8rem + 3.5rem))" : "translateX(0)",
-          }}
-        >
+        <div className="flex-1 flex items-center gap-3">
           <div className="flex-1">
             <div className="relative w-full max-w-md" ref={searchRef}>
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -218,22 +204,6 @@ export default function DashboardHeader({
                     variant="ghost"
                     size="icon"
                     className="rounded-full"
-                    onClick={() => router.push("/calendar")}
-                  >
-                    <CalendarDays className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Calendar</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="rounded-full"
                     onClick={() => router.push("/transcriptions/new")}
                   >
                     <NotebookPen className="h-4 w-4" />
@@ -242,38 +212,22 @@ export default function DashboardHeader({
                 <TooltipContent>Manual note</TooltipContent>
               </Tooltip>
             </TooltipProvider>
-          </div>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="rounded-full text-xs">
-                Theme
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
-              <DropdownMenuLabel>Appearance</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => updateSettings({ theme: "light" })}>Light</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => updateSettings({ theme: "dark" })}>Dark</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => updateSettings({ theme: "system" })}>System</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" className="rounded-full">
-                  <Bell className="w-4 h-4" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="rounded-full text-xs">
+                  Theme
                 </Button>
-              </TooltipTrigger>
-              <TooltipContent>Notifications</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-
-          <Avatar className="h-8 w-8">
-            <AvatarImage alt="User" />
-            <AvatarFallback>CP</AvatarFallback>
-          </Avatar>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-40">
+                <DropdownMenuLabel>Appearance</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => updateSettings({ theme: "light" })}>Light</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => updateSettings({ theme: "dark" })}>Dark</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => updateSettings({ theme: "system" })}>System</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </div>
     </header>
