@@ -38,6 +38,29 @@ class SegmentRepository {
   }
 
   /**
+   * Update the text of multiple segments (for spell-checked corrections)
+   * @param {Array<string>} segmentIds - Array of segment IDs to update
+   * @param {string} text - The corrected/cleaned text
+   */
+  updateSegmentText(segmentIds, text) {
+    if (!Array.isArray(segmentIds) || segmentIds.length === 0) {
+      throw new Error('segmentIds must be a non-empty array');
+    }
+    if (typeof text !== 'string') {
+      throw new Error('text must be a string');
+    }
+
+    const placeholders = segmentIds.map(() => '?').join(',');
+    const stmt = this.db.prepare(`
+      UPDATE segments
+      SET text = ?
+      WHERE id IN (${placeholders})
+    `);
+
+    stmt.run(text, ...segmentIds);
+  }
+
+  /**
    * Save multiple segments in a transaction
    * @param {Array} segments - Array of segment objects
    * @param {Array} embeddings - Array of embedding vectors

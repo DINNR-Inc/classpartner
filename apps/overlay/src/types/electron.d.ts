@@ -79,6 +79,11 @@ declare global {
         isBinary?: boolean;
         error?: string;
       }>;
+      updateSegmentText: (segmentIds: string[], text: string) => Promise<{
+        success: boolean;
+        updatedCount?: number;
+        error?: string;
+      }>;
     };
   }
 }

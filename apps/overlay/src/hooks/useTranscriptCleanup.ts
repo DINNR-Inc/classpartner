@@ -24,7 +24,7 @@ export function useTranscriptCleanup() {
     const lastProcessedKey = useRef<string>('');
 
     // Process a single block
-    const cleanupBlock = useCallback(async (timeKey: string, timestamp: string, rawText: string) => {
+    const cleanupBlock = useCallback(async (timeKey: string, timestamp: string, rawText: string, segmentIds?: string[]) => {
         // Skip if already processing or already cleaned
         if (processingQueue.current.has(timeKey)) return;
         if (cleanedBlocks.has(timeKey) && cleanedBlocks.get(timeKey)?.isCleanedUp) return;
@@ -57,6 +57,20 @@ export function useTranscriptCleanup() {
                 });
 
                 console.log(`[CLEANUP] Block ${timeKey} cleaned successfully`);
+
+                // Save cleaned text to database if we have segment IDs
+                if (segmentIds && segmentIds.length > 0 && window.transcriptStorage?.updateSegmentText) {
+                    try {
+                        const updateResult = await window.transcriptStorage.updateSegmentText(segmentIds, result.result);
+                        if (updateResult.success) {
+                            console.log(`[CLEANUP] Saved ${updateResult.updatedCount} cleaned segments to database for block ${timeKey}`);
+                        } else {
+                            console.error(`[CLEANUP] Failed to save cleaned text to database:`, updateResult.error);
+                        }
+                    } catch (dbError) {
+                        console.error(`[CLEANUP] Error saving to database:`, dbError);
+                    }
+                }
             } else {
                 console.warn(`[CLEANUP] Block ${timeKey} cleanup failed:`, result?.error);
             }
@@ -87,10 +101,11 @@ export function useTranscriptCleanup() {
         if (previousSegments.length === 0) return;
 
         const rawText = previousSegments.map(s => s.text).join(' ');
+        const segmentIds = previousSegments.map(s => s.id);
         lastProcessedKey.current = previousKey;
 
-        // Clean the previous block
-        cleanupBlock(previousKey, previousTimestamp, rawText);
+        // Clean the previous block and update database
+        cleanupBlock(previousKey, previousTimestamp, rawText, segmentIds);
     }, [cleanupBlock]);
 
     // Main function to process segments and trigger cleanup when minute changes
@@ -132,7 +147,7 @@ export function useTranscriptCleanup() {
         if (segments.length === 0) return;
 
         // Group all segments by minute
-        const blocksByMinute = new Map<string, { timestamp: string; texts: string[] }>();
+        const blocksByMinute = new Map<string, { timestamp: string; texts: string[]; segmentIds: string[] }>();
 
         segments.forEach(segment => {
             const segmentTime = new Date(segment.timestamp);
@@ -144,16 +159,18 @@ export function useTranscriptCleanup() {
             });
 
             if (!blocksByMinute.has(minuteKey)) {
-                blocksByMinute.set(minuteKey, { timestamp, texts: [] });
+                blocksByMinute.set(minuteKey, { timestamp, texts: [], segmentIds: [] });
             }
-            blocksByMinute.get(minuteKey)!.texts.push(segment.text);
+            const block = blocksByMinute.get(minuteKey)!;
+            block.texts.push(segment.text);
+            block.segmentIds.push(segment.id);
         });
 
         // Clean any blocks that haven't been cleaned yet
         for (const [timeKey, block] of blocksByMinute) {
             if (!cleanedBlocks.has(timeKey) || !cleanedBlocks.get(timeKey)?.isCleanedUp) {
                 const rawText = block.texts.join(' ');
-                await cleanupBlock(timeKey, block.timestamp, rawText);
+                await cleanupBlock(timeKey, block.timestamp, rawText, block.segmentIds);
             }
         }
     }, [cleanedBlocks, cleanupBlock]);
