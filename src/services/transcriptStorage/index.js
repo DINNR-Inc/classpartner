@@ -102,6 +102,10 @@ class TranscriptStorage {
     return this.segmentRepo.getFullTranscript(sessionId, includeTimestamps, formatTime);
   }
 
+  updateSegmentText(segmentIds, text) {
+    return this.segmentRepo.updateSegmentText(segmentIds, text);
+  }
+
   // ===== Class Management (delegate to ClassRepository) =====
 
   upsertClass(classData) {

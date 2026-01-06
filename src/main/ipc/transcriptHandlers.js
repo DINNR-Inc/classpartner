@@ -83,6 +83,24 @@ function setupTranscriptHandlers() {
       return { success: false, error: String(e?.message ?? e) };
     }
   });
+
+  // Update segment text (for spell-checked corrections)
+  ipcMain.handle('transcript:update-segment-text', async (_evt, { segmentIds, text }) => {
+    try {
+      if (!services.transcriptStorage) return { success: false, error: 'Storage not initialized' };
+      if (!Array.isArray(segmentIds) || segmentIds.length === 0) {
+        return { success: false, error: 'segmentIds must be a non-empty array' };
+      }
+      if (typeof text !== 'string') {
+        return { success: false, error: 'text must be a string' };
+      }
+
+      services.transcriptStorage.updateSegmentText(segmentIds, text);
+      return { success: true, updatedCount: segmentIds.length };
+    } catch (e) {
+      return { success: false, error: String(e?.message ?? e) };
+    }
+  });
 }
 
 module.exports = { setupTranscriptHandlers };

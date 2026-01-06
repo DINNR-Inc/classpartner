@@ -204,6 +204,7 @@ contextBridge.exposeInMainWorld("transcriptStorage", {
   getFullTranscript: (sessionId) => ipcRenderer.invoke("transcript:get-full", sessionId),
   getSegmentWindow: (options) => ipcRenderer.invoke("transcript:get-window", options),
   exportTranscript: (sessionId, format) => ipcRenderer.invoke("transcript:export", { sessionId, format }),
+  updateSegmentText: (segmentIds, text) => ipcRenderer.invoke("transcript:update-segment-text", { segmentIds, text }),
   getSessions: (limit) => ipcRenderer.invoke("transcript:get-sessions", limit),
   getStats: () => ipcRenderer.invoke("transcript:get-stats"),
   listClasses: () => ipcRenderer.invoke("storage:classes:list"),
