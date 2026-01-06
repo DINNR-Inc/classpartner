@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Search, Bell, CalendarDays, NotebookPen, X, BookOpen, Home } from "lucide-react";
+import { Search, NotebookPen, X, BookOpen, Home } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
@@ -204,22 +204,6 @@ export default function DashboardHeader({
                     variant="ghost"
                     size="icon"
                     className="rounded-full"
-                    onClick={() => router.push("/calendar")}
-                  >
-                    <CalendarDays className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Calendar</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="rounded-full"
                     onClick={() => router.push("/transcriptions/new")}
                   >
                     <NotebookPen className="h-4 w-4" />
@@ -228,38 +212,22 @@ export default function DashboardHeader({
                 <TooltipContent>Manual note</TooltipContent>
               </Tooltip>
             </TooltipProvider>
-          </div>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="rounded-full text-xs">
-                Theme
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
-              <DropdownMenuLabel>Appearance</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => updateSettings({ theme: "light" })}>Light</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => updateSettings({ theme: "dark" })}>Dark</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => updateSettings({ theme: "system" })}>System</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" className="rounded-full">
-                  <Bell className="w-4 h-4" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="rounded-full text-xs">
+                  Theme
                 </Button>
-              </TooltipTrigger>
-              <TooltipContent>Notifications</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-
-          <Avatar className="h-8 w-8">
-            <AvatarImage alt="User" />
-            <AvatarFallback>CP</AvatarFallback>
-          </Avatar>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-40">
+                <DropdownMenuLabel>Appearance</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => updateSettings({ theme: "light" })}>Light</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => updateSettings({ theme: "dark" })}>Dark</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => updateSettings({ theme: "system" })}>System</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </div>
     </header>

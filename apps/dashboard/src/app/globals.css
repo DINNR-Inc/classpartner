@@ -106,10 +106,10 @@
   /* Neutral backgrounds with subtle purple tint - background is darkest */
   --background: oklch(0.96 0.008 260);
   --foreground: oklch(0.25 0.012 260);
-  /* Cards are lighter and appear on top */
-  --card: oklch(0.985 0.004 260);
+  /* Cards match sidebar color */
+  --card: oklch(0.98 0.006 260);
   --card-foreground: oklch(0.25 0.012 260);
-  --popover: oklch(0.985 0.004 260);
+  --popover: oklch(0.98 0.006 260);
   --popover-foreground: oklch(0.25 0.012 260);
   /* Primary brand color */
   --primary: oklch(0.6231 0.1880 259.8145);
@@ -171,9 +171,10 @@
 .dark {
   --background: oklch(0.2046 0 0);
   --foreground: oklch(0.9219 0 0);
-  --card: oklch(0.2686 0 0);
+  /* Cards match sidebar color */
+  --card: oklch(0.24 0 0);
   --card-foreground: oklch(0.9219 0 0);
-  --popover: oklch(0.2686 0 0);
+  --popover: oklch(0.24 0 0);
   --popover-foreground: oklch(0.9219 0 0);
   --primary: oklch(0.6231 0.1880 259.8145);
   --primary-foreground: oklch(1.0000 0 0);
