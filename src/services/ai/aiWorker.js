@@ -1119,11 +1119,83 @@ Answer succinctly. If insufficient context, say so.`;
       const requestId = msg.payload?.requestId;
       if (!requestId) return;
       const raw = msg.payload?.data || {};
+
+      // Build transcript context from current segments
+      const transcriptLines = state.segments
+        .filter(seg => seg?.text && !seg.__context)
+        .slice(-100) // Last 100 segments for context (avoid token limits)
+        .map(seg => {
+          const timestamp = fmtTs(seg.startMs);
+          return `[${timestamp}] ${seg.text}`;
+        });
+
+      const transcriptContext = transcriptLines.length > 0
+        ? transcriptLines.join('\n')
+        : null;
+
+      // If no transcript, return a helpful message
+      if (!transcriptContext) {
+        post('lost-recap:result', {
+          requestId,
+          success: true,
+          result: JSON.stringify({
+            summary: ["No transcript available yet - the lecture may have just started or recording hasn't begun."],
+            prerequisites: [],
+            steps: ["Start recording to capture the lecture content", "Once you have some transcript, use /imlost again to get a recap"],
+            workedExample: null,
+            selfCheck: []
+          })
+        });
+        return;
+      }
+
+      // Calculate window size
+      const windowMinutes = state.segments.length > 0
+        ? Math.max(1, Math.round((state.segments[state.segments.length - 1]?.endMs - state.segments[0]?.startMs) / 60000))
+        : 5;
+
+      // Build the user prompt with context - matching the format from lostPrompts.js
+      const userInstructions = raw.userPrompt || '';
+      const fullUserPrompt = `Context: Live lecture session.
+Student is feeling lost and requested a recap.${userInstructions ? `\nStudent's specific request: "${userInstructions}"` : ''}
+
+Summarize the last ${windowMinutes} minute(s) of content to help the student catch up.
+
+Transcript excerpt (chronological):
+${transcriptContext}
+
+Deliverables (respond ONLY in JSON matching this schema):
+{
+  "summary": ["Plain-language recap bullet (3-6 total) - what was covered"],
+  "prerequisites": ["Concepts the student should review to understand this better, reference earlier topics if mentioned"],
+  "steps": ["Step-by-step explanation of the main idea or concept being taught"],
+  "workedExample": {
+    "title": "Short title of example if applicable",
+    "steps": ["step 1", "step 2"],
+    "answer": "final answer or takeaway"
+  },
+  "selfCheck": [
+    { "question": "short question to test understanding", "answer": "short answer" }
+  ]
+}
+
+IMPORTANT:
+- If math/code is involved, use LaTeX (wrap in $...$) or monospace formatting.
+- Keep answers concise and grounded strictly in the provided transcript.
+- If no worked example is applicable, set workedExample to null.
+- Provide 1-3 self-check questions to help the student verify understanding.`;
+
+      const systemPrompt = raw.systemPrompt ||
+        'You are a patient tutor helping a student who got lost during a lecture. ' +
+        'Explain concepts clearly in short steps, define any jargon, ' +
+        'and match an 8th–10th grade reading level unless technical precision is essential. ' +
+        'Be encouraging and help the student feel they can catch up.';
+
       const job = {
-        systemPrompt: raw.systemPrompt || DEFAULT_LOST_RECAP_SYSTEM_PROMPT,
-        userPrompt: raw.userPrompt || '',
-        temperature: typeof raw.temperature === 'number' ? raw.temperature : 0.25,
-        responseFormat: raw.responseFormat,
+        systemPrompt,
+        userPrompt: fullUserPrompt,
+        temperature: typeof raw.temperature === 'number' ? raw.temperature : 0.22,
+        responseFormat: { type: 'json_object' },
       };
       try {
         const result = await llmCall('lostRecap', job);
