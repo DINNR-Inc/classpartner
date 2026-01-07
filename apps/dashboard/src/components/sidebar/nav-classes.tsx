@@ -216,7 +216,7 @@ export function NavClasses() {
       </SidebarGroup>
 
       {/* Classes */}
-      <SidebarGroup className="group-data-[collapsible=icon]:pt-0">
+      <SidebarGroup id="onboarding-classes" className="group-data-[collapsible=icon]:pt-0">
         <div className="flex items-center justify-between pr-2">
           <SidebarGroupLabel>Classes</SidebarGroupLabel>
           <Dialog open={addOpen} onOpenChange={setAddOpen}>

@@ -1,11 +1,17 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
+import dynamic from "next/dynamic";
 import { Mic } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useTranscriptionLauncher, type LaunchOutcome } from "@/lib/transcription/use-launcher";
 import { cn } from "@/lib/utils";
+
+// Dynamically import TourStartCard to ensure it only renders client-side with provider
+const TourStartCard = dynamic(
+  () => import("@/components/onboarding/TourStartCard"),
+  { ssr: false }
+);
 
 interface HeroCardProps {
   className?: string;
@@ -41,6 +47,7 @@ export default function HeroCard({ className, onNewTranscription }: HeroCardProp
               </div>
 
               <button
+                id="onboarding-start-transcription"
                 onClick={launch}
                 disabled={launching}
                 className="hero-gradient-button relative w-fit items-center gap-1.5 overflow-hidden px-5 py-2.5 font-medium tracking-[-0.13px] text-white flex rounded-full text-base transition-transform duration-[160ms] ease-out hover:scale-[1.02] active:scale-[0.98]"
@@ -57,23 +64,10 @@ export default function HeroCard({ className, onNewTranscription }: HeroCardProp
               </button>
             </div>
 
-            {/* Right side - Transcription UI Preview */}
+            {/* Right side - Onboarding Tour Card */}
             <div className="relative w-full md:w-auto md:flex-shrink-0">
-              <div className="relative w-full max-w-md mx-auto">
-                {/* Glass-like border container */}
-                <div className="relative p-1 rounded-2xl bg-gradient-to-br from-white/20 via-white/10 to-white/5 shadow-[0_8px_32px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.08)] backdrop-blur-sm">
-                  {/* Inner shadow for depth */}
-                  <div className="relative rounded-xl overflow-hidden shadow-[inset_0_1px_2px_rgba(255,255,255,0.1),0_20px_40px_rgba(0,0,0,0.2),0_10px_20px_rgba(0,0,0,0.15)]">
-                    <Image
-                      src="/hero.jpg"
-                      alt="Live transcription interface"
-                      width={640}
-                      height={480}
-                      className="w-full h-auto object-cover object-top rounded-xl"
-                      priority
-                    />
-                  </div>
-                </div>
+              <div className="relative w-full max-w-sm mx-auto">
+                <TourStartCard />
               </div>
             </div>
           </div>

@@ -1,14 +1,14 @@
 "use client";
 
-import HeroCard from "./HeroCard";
+import HeroSection from "@/components/hero-section";
 import ClassesOverviewCard from "./ClassesOverviewCard";
 import RecentTranscriptionsCard from "./RecentTranscriptionsCard";
 
 export default function DashboardGrid() {
   return (
     <div className="mt-3 w-full space-y-6">
-      {/* Hero Card - Full width at top */}
-      <HeroCard />
+      {/* Hero Section - Full width at top */}
+      <HeroSection />
 
       {/* Grid for remaining cards */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-4 auto-rows-[minmax(192px,auto)]">
@@ -18,3 +18,4 @@ export default function DashboardGrid() {
     </div>
   );
 }
+

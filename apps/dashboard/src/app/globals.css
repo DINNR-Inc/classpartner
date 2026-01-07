@@ -275,3 +275,45 @@
   mask-composite: exclude;
   overflow: hidden;
 }
+
+/* Onborda onboarding - ensure overlay covers everything */
+[data-name="onborda-overlay"] {
+  position: fixed !important;
+  z-index: 9999 !important;
+}
+
+[data-name="onborda-pointer"] {
+  z-index: 9999 !important;
+}
+
+[data-name="onborda-card"] {
+  z-index: 10000 !important;
+}
+
+/* Lower z-index of sidebar and header when onborda is active */
+[data-sidebar="sidebar"] {
+  z-index: 40;
+}
+
+header {
+  z-index: 30;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-group(root) {
+  animation-duration: 0s;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+  animation: none;
+}

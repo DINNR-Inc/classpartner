@@ -1,233 +1,47 @@
 "use client";
 
 import * as React from "react";
-import { Search, NotebookPen, X, BookOpen, Home } from "lucide-react";
+import { NotebookPen } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { ToggleTheme } from "@/components/ui/toggle-theme";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useSettings } from "@/lib/settings/provider";
-import { useTranscriptionLauncher, type LaunchOutcome } from "@/lib/transcription/use-launcher";
-import { useDashboardData } from "@/lib/dashboard/provider";
-import { useClasses } from "@/lib/classes/provider";
-export default function DashboardHeader({
-  onNewTranscription,
-}: {
-  onNewTranscription?: (context: LaunchOutcome) => void | Promise<void>;
-}) {
-  const { updateSettings } = useSettings();
-  const { dialog } = useTranscriptionLauncher({ onLaunch: onNewTranscription });
+import { CommandSearch } from "./CommandSearch";
+export default function DashboardHeader() {
   const router = useRouter();
-  const { transcriptions } = useDashboardData();
-  const { classes } = useClasses();
-  const [searchQuery, setSearchQuery] = React.useState("");
-  const [showResults, setShowResults] = React.useState(false);
-  const searchRef = React.useRef<HTMLDivElement>(null);
-
-  // Filter results based on search query
-  const filteredClasses = React.useMemo(() => {
-    if (!searchQuery.trim()) return [];
-    return classes
-      .filter((cls) =>
-        cls.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        cls.code.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-      .slice(0, 5);
-  }, [classes, searchQuery]);
-
-  const filteredTranscriptions = React.useMemo(() => {
-    if (!searchQuery.trim()) return [];
-    return transcriptions
-      .filter((t) =>
-        t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (t.summary && t.summary.toLowerCase().includes(searchQuery.toLowerCase()))
-      )
-      .slice(0, 5);
-  }, [transcriptions, searchQuery]);
-
-  const hasResults = filteredClasses.length > 0 || filteredTranscriptions.length > 0;
-
-  // Close dropdown when clicking outside
-  React.useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
-        setShowResults(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const handleSelectResult = (path: string) => {
-    router.push(path);
-    setShowResults(false);
-    setSearchQuery("");
-  };
 
   return (
     <header className="sticky top-0 z-30 bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
-      {dialog}
       <div className="px-4 py-3 flex items-center gap-3">
         <SidebarTrigger className="hover:bg-accent" />
 
-        <div className="flex-1 flex items-center gap-3">
-          <div className="flex-1">
-            <div className="relative w-full max-w-md" ref={searchRef}>
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Search transcripts, classes..."
-                className="pl-9 rounded-full"
-                aria-label="Search"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setShowResults(true);
-                }}
-                onFocus={() => setShowResults(true)}
-              />
-              {searchQuery && (
+        <CommandSearch />
+
+        <div className="ml-auto flex items-center gap-2">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
                 <Button
+                  id="onboarding-add-note"
                   variant="ghost"
                   size="icon"
-                  className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setShowResults(false);
-                  }}
+                  className="rounded-full"
+                  onClick={() => router.push("/transcriptions/new")}
                 >
-                  <X className="h-4 w-4" />
+                  <NotebookPen className="h-4 w-4" />
                 </Button>
-              )}
+              </TooltipTrigger>
+              <TooltipContent>Manual note</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
 
-              {/* Search Results Dropdown */}
-              {showResults && searchQuery && (
-                <div className="absolute top-full mt-2 w-full bg-popover border border-border rounded-lg shadow-lg overflow-hidden z-50">
-                  {!hasResults ? (
-                    <div className="p-4 text-sm text-muted-foreground text-center">
-                      No results found.
-                    </div>
-                  ) : (
-                    <>
-                      {/* Classes Section */}
-                      {filteredClasses.length > 0 && (
-                        <div className="border-b border-border">
-                          <div className="px-3 py-2 text-xs font-medium text-muted-foreground bg-muted/50">
-                            Classes
-                          </div>
-                          <div className="py-1">
-                            {filteredClasses.map((cls) => (
-                              <button
-                                key={cls.id}
-                                onClick={() => handleSelectResult(`/classes/workspace?classId=${cls.id}`)}
-                                className="w-full px-3 py-2 text-left hover:bg-accent transition-colors flex items-center gap-2"
-                              >
-                                <BookOpen className="h-4 w-4 text-muted-foreground" />
-                                <span className="text-sm">{cls.code} — {cls.name}</span>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Transcriptions Section */}
-                      {filteredTranscriptions.length > 0 && (
-                        <div>
-                          <div className="px-3 py-2 text-xs font-medium text-muted-foreground bg-muted/50">
-                            Transcriptions
-                          </div>
-                          <div className="py-1">
-                            {filteredTranscriptions.map((t) => (
-                              <button
-                                key={t.id}
-                                onClick={() => handleSelectResult(`/transcriptions/view?id=${t.id}`)}
-                                className="w-full px-3 py-2 text-left hover:bg-accent transition-colors"
-                              >
-                                <div className="flex items-start gap-2">
-                                  <NotebookPen className="h-4 w-4 text-muted-foreground mt-0.5" />
-                                  <div className="flex flex-col flex-1 min-w-0">
-                                    <span className="text-sm truncate">{t.title}</span>
-                                    {t.createdAt && (
-                                      <span className="text-xs text-muted-foreground">
-                                        {new Date(t.createdAt).toLocaleDateString()}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="rounded-full"
-                    onClick={() => router.push("/")}
-                  >
-                    <Home className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Home</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="rounded-full"
-                    onClick={() => router.push("/transcriptions/new")}
-                  >
-                    <NotebookPen className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Manual note</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="rounded-full text-xs">
-                  Theme
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40">
-                <DropdownMenuLabel>Appearance</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => updateSettings({ theme: "light" })}>Light</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => updateSettings({ theme: "dark" })}>Dark</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => updateSettings({ theme: "system" })}>System</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          <ToggleTheme />
         </div>
       </div>
     </header>

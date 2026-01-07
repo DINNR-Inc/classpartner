@@ -21,6 +21,9 @@
   "registries": {
     "@kokonutui": "https://kokonutui.com/r/{name}.json",
     "@kibo-ui": "https://www.kibo-ui.com/r/{name}.json",
-    "@react-bits": "https://reactbits.dev/r/{name}.json"
+    "@react-bits": "https://reactbits.dev/r/{name}.json",
+    "@tailark": "https://tailark.com/r/{name}.json",
+    "@eldoraui": "https://eldoraui.site/r/{name}.json",
+    "@magicui": "https://magicui.design/r/{name}.json"
   }
 }

@@ -6,6 +6,7 @@ import { ClassesProvider } from "@/lib/classes/provider";
 import { DashboardDataProvider } from "@/lib/dashboard/provider";
 import { TranscriptionStreamProvider } from "@/lib/transcription/stream-provider";
 import { SEED_CLASSES } from "@/lib/seed/data";
+import { ThemeProvider } from "@/components/theme-provider";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -17,17 +18,24 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <SettingsProvider>
-          <ClassesProvider seed={SEED_CLASSES}>
-            <DashboardDataProvider>
-              <TranscriptionStreamProvider>
-                {children}
-              </TranscriptionStreamProvider>
-            </DashboardDataProvider>
-          </ClassesProvider>
-        </SettingsProvider>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <SettingsProvider>
+            <ClassesProvider seed={SEED_CLASSES}>
+              <DashboardDataProvider>
+                <TranscriptionStreamProvider>
+                  {children}
+                </TranscriptionStreamProvider>
+              </DashboardDataProvider>
+            </ClassesProvider>
+          </SettingsProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

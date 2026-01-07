@@ -29,7 +29,7 @@ const NAV_MAIN_CONFIG: NavItemConfig[] = [
       { title: "New capture", url: "/transcriptions/new" },
     ],
   },
-  { title: "Model Context", url: "/transcriptions/context", icon: Sparkles },
+  { title: "Model Context", url: "/transcriptions/context", icon: Sparkles, id: "onboarding-model-context" },
   { title: "General Settings", url: "/settings", icon: Settings2 },
 ];
 
@@ -38,7 +38,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const navMainItems = React.useMemo(() => annotateNavItems(NAV_MAIN_CONFIG, pathname), [pathname]);
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar id="onboarding-sidebar" collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
