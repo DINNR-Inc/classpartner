@@ -28,6 +28,8 @@ function createOverlayWindow() {
     height: 800,
   });
 
+  // Use PNG for development mode
+  const iconPath = path.join(__dirname, '..', '..', '..', 'assets', 'CLASSPARTNER.png');
 
   windows.overlay = new BrowserWindow({
     ...savedBounds,
@@ -40,6 +42,7 @@ function createOverlayWindow() {
     minHeight: 480,
     skipTaskbar: true,
     vibrancy: 'under-window', // Optional: adds macOS blur effect
+    icon: iconPath,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,

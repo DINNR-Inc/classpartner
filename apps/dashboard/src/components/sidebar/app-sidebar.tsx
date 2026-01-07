@@ -1,8 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
-import { House, BookOpen, Settings2, Sparkles } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  House,
+  BookOpen,
+  Settings,
+  Sparkles,
+  ChevronDown,
+} from "lucide-react";
 import Image from "next/image";
 import { NavMain, type NavItem } from "@/components/sidebar/nav-main";
 import {
@@ -14,7 +20,15 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
 } from "@/components/ui/sidebar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { NavClasses } from "@/components/sidebar/nav-classes";
+import { useTranscriptionLauncher } from "@/lib/transcription/use-launcher";
 
 type NavItemConfig = Omit<NavItem, "isActive" | "items"> & { items?: NavItemConfig[] };
 
@@ -23,18 +37,16 @@ const NAV_MAIN_CONFIG: NavItemConfig[] = [
 
   {
     title: "Transcriptions",
+    url: "/transcriptions",
     icon: BookOpen,
-    items: [
-      { title: "Recents", url: "/transcriptions" },
-      { title: "New capture", url: "/transcriptions/new" },
-    ],
   },
   { title: "Model Context", url: "/transcriptions/context", icon: Sparkles, id: "onboarding-model-context" },
-  { title: "General Settings", url: "/settings", icon: Settings2 },
 ];
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { launch } = useTranscriptionLauncher();
   const navMainItems = React.useMemo(() => annotateNavItems(NAV_MAIN_CONFIG, pathname), [pathname]);
 
   return (
@@ -42,27 +54,60 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" tooltip="ClassPartner" className="data-[size=lg]:group-data-[collapsible=icon]:justify-center data-[size=lg]:group-data-[collapsible=icon]:!p-0 hover:bg-transparent hover:text-foreground active:bg-transparent focus:bg-transparent data-[active=true]:bg-transparent cursor-default pointer-events-none">
-              <div className="flex items-center gap-2">
-                {/* Light mode logo (black) */}
-                <Image
-                  src="/logo-light.svg"
-                  alt="ClassPartner"
-                  width={24}
-                  height={24}
-                  className="dark:hidden"
-                />
-                {/* Dark mode logo (white) */}
-                <Image
-                  src="/logo-dark.svg"
-                  alt="ClassPartner"
-                  width={24}
-                  height={24}
-                  className="hidden dark:block"
-                />
-                <span className="font-semibold text-sm text-foreground group-data-[collapsible=icon]:hidden">ClassPartner</span>
-              </div>
-            </SidebarMenuButton>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton
+                  id="onboarding-start-transcription" // Kept ID for consistency, though its function changed
+                  size="lg"
+                  // Removed tooltip="Start Transcription"
+                  className="data-[size=lg]:group-data-[collapsible=icon]:justify-center data-[size=lg]:group-data-[collapsible=icon]:!p-0 hover:bg-secondary cursor-pointer"
+                // Removed onClick={launch}
+                >
+                  <div className="flex items-center gap-2">
+                    {/* Light mode logo (black) */}
+                    <Image
+                      src="/logo-light.svg"
+                      alt="ClassPartner"
+                      width={24}
+                      height={24}
+                      className="dark:hidden"
+                    />
+                    {/* Dark mode logo (white) */}
+                    <Image
+                      src="/logo-dark.svg"
+                      alt="ClassPartner"
+                      width={24}
+                      height={24}
+                      className="hidden dark:block"
+                    />
+                    <span className="font-semibold text-sm text-foreground group-data-[collapsible=icon]:hidden">ClassPartner</span>
+                  </div>
+                  <ChevronDown className="ml-auto h-4 w-4 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                className="w-[--radix-dropdown-menu-trigger-width] min-w-48"
+                side="bottom"
+                align="start"
+                sideOffset={8}
+              >
+                <DropdownMenuItem
+                  onClick={launch}
+                  className="gap-3 cursor-pointer"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>Start Transcription</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => router.push("/settings")}
+                  className="gap-3 cursor-pointer"
+                >
+                  <Settings className="h-4 w-4" />
+                  <span>Settings</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -72,8 +117,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavClasses />
       </SidebarContent>
 
-      <SidebarFooter>
-      </SidebarFooter>
+      <SidebarFooter /> {/* Removed all content from SidebarFooter */}
     </Sidebar>
   );
 }
@@ -81,7 +125,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 function annotateNavItems(config: NavItemConfig[], pathname: string): NavItem[] {
   return config.map((item) => {
     const children = item.items ? annotateNavItems(item.items, pathname) : undefined;
-    const isDirectMatch = item.url ? pathname === item.url : false;
+    // Normalize both pathname and item.url by removing trailing slashes for comparison
+    const normalizedPathname = pathname.replace(/\/$/, '') || '/';
+    const normalizedItemUrl = item.url ? item.url.replace(/\/$/, '') || '/' : null;
+    const isDirectMatch = normalizedItemUrl ? normalizedPathname === normalizedItemUrl : false;
     const hasActiveChild = children?.some((child) => child.isActive) ?? false;
 
     return {

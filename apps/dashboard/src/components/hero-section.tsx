@@ -10,7 +10,7 @@ const TourStartButton = dynamic(
 
 export default function HeroSection() {
     return (
-        <div className="relative overflow-hidden rounded-2xl border bg-card">
+        <div id="onboarding-hero-section" className="relative overflow-hidden rounded-2xl border bg-card">
             {/* Decorative background */}
             <div
                 aria-hidden

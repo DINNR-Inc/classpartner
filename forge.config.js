@@ -4,7 +4,7 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 module.exports = {
   packagerConfig: {
     asar: true,
-    icon: './assets/asxlx-l1ant', // Will use .icns on macOS, .ico on Windows/Linux
+    icon: './assets/classpartner-light-optimized', // Will use .icns on macOS, .ico on Windows/Linux
     extraResource: ['.env'],
     executableName: 'classpartner',
   },

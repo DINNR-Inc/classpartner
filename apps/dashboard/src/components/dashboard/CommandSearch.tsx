@@ -114,7 +114,7 @@ export function CommandSearch() {
       <button
         id="command-search-trigger"
         onClick={() => setOpen(true)}
-        className="flex-1 max-w-md flex items-center gap-2 px-3 h-9 rounded-full border border-input bg-background text-sm text-muted-foreground hover:bg-accent transition-colors"
+        className="flex-1 max-w-md flex items-center gap-2 px-3 h-9 rounded-full border border-input bg-background text-sm text-muted-foreground hover:bg-secondary transition-colors"
       >
         <span>Search transcripts, classes...</span>
         <kbd className="ml-auto pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
@@ -174,7 +174,7 @@ export function CommandSearch() {
                   <span>All Transcriptions</span>
                 </CommandItem>
                 <CommandItem
-                  onSelect={() => handleSelect(() => handleNavigation("/model-context"))}
+                  onSelect={() => handleSelect(() => handleNavigation("/transcriptions/context"))}
                   keywords={["ai", "gemini", "context", "memory"]}
                 >
                   <Sparkles className="h-4 w-4" />

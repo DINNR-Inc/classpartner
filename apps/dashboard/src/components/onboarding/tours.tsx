@@ -1,23 +1,23 @@
 "use client";
 
 import React from "react";
-import { Mic, FileText, PanelLeft, BookOpen, Sparkles } from "lucide-react";
+import { Mic, FileText, PanelLeft, BookOpen, Sparkles, Search } from "lucide-react";
 
 export const onboardingTours = [
     {
         tour: "main-onboarding",
         steps: [
-            // Step 1: Welcome / Get Started
+            // Step 1: Hero Section - Start Transcribing
             {
                 icon: <Mic className="w-4 h-4" />,
                 title: "Welcome to ClassPartner!",
                 content: (
                     <>
-                        Click the ClassPartner logo in the header anytime to start a new
-                        transcription session from anywhere in the app.
+                        This is your home dashboard. From here, you can start new transcription sessions,
+                        view recent activity, and access all your classes. Let's explore the key features!
                     </>
                 ),
-                selector: "#onboarding-start-transcription",
+                selector: "#onboarding-hero-section",
                 side: "bottom" as const,
                 showControls: true,
                 pointerPadding: 12,
@@ -39,7 +39,23 @@ export const onboardingTours = [
                 pointerPadding: 8,
                 pointerRadius: 8,
             },
-            // Step 3: The Sidebar
+            // Step 3: Command Search
+            {
+                icon: <Search className="w-4 h-4" />,
+                title: "Quick Search",
+                content: (
+                    <>
+                        Use ⌘K (or Ctrl+K on Windows) to quickly search through your transcriptions,
+                        classes, and navigate to different pages. You can also click here to open the search.
+                    </>
+                ),
+                selector: "#command-search-trigger",
+                side: "bottom" as const,
+                showControls: true,
+                pointerPadding: 8,
+                pointerRadius: 12,
+            },
+            // Step 4: The Sidebar
             {
                 icon: <PanelLeft className="w-4 h-4" />,
                 title: "The Sidebar",
@@ -55,7 +71,7 @@ export const onboardingTours = [
                 pointerPadding: 12,
                 pointerRadius: 12,
             },
-            // Step 4: Classes
+            // Step 5: Classes
             {
                 icon: <BookOpen className="w-4 h-4" />,
                 title: "Your Classes",
@@ -71,7 +87,7 @@ export const onboardingTours = [
                 pointerPadding: 8,
                 pointerRadius: 8,
             },
-            // Step 5: AI Features (Model Context)
+            // Step 6: AI Features (Model Context)
             {
                 icon: <Sparkles className="w-4 h-4" />,
                 title: "AI-Powered Features",

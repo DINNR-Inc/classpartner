@@ -108,7 +108,13 @@ function LeafButton({ item, onLeafClick, isSubItem }: LeafButtonProps) {
     if (item.url) {
       return (
         <SidebarMenuSubButton asChild isActive={item.isActive}>
-          <Link href={item.url} onClick={handleClick} id={item.id}>
+          <Link
+            href={item.url}
+            onClick={handleClick}
+            id={item.id}
+            data-active={item.isActive}
+            aria-current={item.isActive ? "page" : undefined}
+          >
             {item.icon ? <item.icon /> : null}
             <span>{item.title}</span>
           </Link>
@@ -129,7 +135,13 @@ function LeafButton({ item, onLeafClick, isSubItem }: LeafButtonProps) {
   if (item.url) {
     return (
       <SidebarMenuButton asChild tooltip={item.title} isActive={item.isActive}>
-        <Link href={item.url} onClick={handleClick} id={item.id}>
+        <Link
+          href={item.url}
+          onClick={handleClick}
+          id={item.id}
+          data-active={item.isActive}
+          aria-current={item.isActive ? "page" : undefined}
+        >
           {item.icon ? <item.icon /> : null}
           <span>{item.title}</span>
         </Link>

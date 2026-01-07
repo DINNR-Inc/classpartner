@@ -2,6 +2,7 @@
 // Dashboard window management
 
 const { BrowserWindow, shell } = require('electron');
+const path = require('node:path');
 const Store = require('electron-store');
 const { windows } = require('../core/state');
 const { isDev, PRELOAD } = require('../core/constants');
@@ -16,10 +17,14 @@ function createDashboardWindow() {
   if (windows.dashboard && !windows.dashboard.isDestroyed()) return windows.dashboard;
 
   const saved = store.get('dashboardBounds', { width: 1280, height: 800 });
+  // Use PNG for development mode
+  const iconPath = path.join(__dirname, '..', '..', '..', 'assets', 'CLASSPARTNER.png');
+
   windows.dashboard = new BrowserWindow({
     ...saved,
     title: 'Classpartner',
     backgroundColor: '#0b0b0b',
+    icon: iconPath,
     show: false,
     webPreferences: {
       preload: PRELOAD,

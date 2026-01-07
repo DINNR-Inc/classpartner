@@ -9,7 +9,12 @@ export default function TourStartButton() {
     const [isPressed, setIsPressed] = useState(false);
 
     const handleStartTour = () => {
-        startOnborda("main-onboarding");
+        console.log("[Onboarding] Starting main-onboarding tour");
+        if (startOnborda) {
+            startOnborda("main-onboarding");
+        } else {
+            console.error("[Onboarding] startOnborda is not available");
+        }
     };
 
     return (

@@ -26,12 +26,19 @@ async function handleAppReady() {
   await startProxyServer();
 
   // Set dock icon on macOS
+  // Use PNG for development mode (Electron 38 has issues with .icns in dev)
   if (process.platform === 'darwin' && app.dock) {
     try {
       const iconPath = path.join(__dirname, '..', '..', '..', 'assets', 'CLASSPARTNER.png');
-      const icon = nativeImage.createFromPath(iconPath);
-      if (!icon.isEmpty()) {
-        app.dock.setIcon(icon);
+      console.log('[Dock Icon] Using PNG for dev mode:', iconPath);
+
+      const dockImage = nativeImage.createFromPath(iconPath);
+
+      if (dockImage.isEmpty()) {
+        console.error('[Dock Icon] PNG image is empty or corrupt');
+      } else {
+        app.dock.setIcon(dockImage);
+        console.log('[Dock Icon] ✅ Dock icon set successfully');
       }
     } catch (err) {
       console.warn('[Dock Icon] Failed to set dock icon:', err);

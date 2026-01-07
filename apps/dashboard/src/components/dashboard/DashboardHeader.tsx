@@ -19,7 +19,7 @@ export default function DashboardHeader() {
   return (
     <header className="sticky top-0 z-30 bg-background/70 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border">
       <div className="px-4 py-3 flex items-center gap-3">
-        <SidebarTrigger className="hover:bg-accent" />
+        <SidebarTrigger className="hover:bg-secondary" />
 
         <CommandSearch />
 
