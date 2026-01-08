@@ -3,34 +3,33 @@
 import React from 'react';
 import { MonitorCogIcon, MoonStarIcon, SunIcon } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { useTheme } from 'next-themes';
 import { cn } from '@/lib/utils';
+import { useSettings } from '@/lib/settings/provider';
 
 const THEME_OPTIONS = [
 	{
 		icon: MonitorCogIcon,
-		value: 'system',
+		value: 'system' as const,
 	},
 	{
 		icon: SunIcon,
-		value: 'light',
+		value: 'light' as const,
 	},
 	{
 		icon: MoonStarIcon,
-		value: 'dark',
+		value: 'dark' as const,
 	},
 ];
 
 export function ToggleTheme() {
-	const { theme, setTheme } = useTheme();
-
+	const { settings, updateSettings, isLoading } = useSettings();
 	const [isMounted, setIsMounted] = React.useState(false);
 
 	React.useEffect(() => {
 		setIsMounted(true);
 	}, []);
 
-	if (!isMounted) {
+	if (!isMounted || isLoading) {
 		return <div className="flex h-8 w-24" />;
 	}
 
@@ -49,19 +48,19 @@ export function ToggleTheme() {
 					type="button"
 					className={cn(
 						'relative flex size-7 cursor-pointer items-center justify-center rounded-md transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-						theme === option.value
+						settings.theme === option.value
 							? 'text-foreground bg-background'
 							: 'text-muted-foreground hover:text-foreground hover:bg-muted',
 					)}
 					role="radio"
-					aria-checked={theme === option.value}
+					aria-checked={settings.theme === option.value}
 					aria-label={`Switch to ${option.value} theme`}
 					onClick={() => {
 						console.log('Switching to theme:', option.value);
-						setTheme(option.value);
+						void updateSettings({ theme: option.value });
 					}}
 				>
-					{theme === option.value && (
+					{settings.theme === option.value && (
 						<motion.div
 							layoutId="theme-option"
 							transition={{ type: 'spring', bounce: 0.1, duration: 0.75 }}
