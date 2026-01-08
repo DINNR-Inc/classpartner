@@ -3,15 +3,22 @@
 import * as React from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
-import { ArrowLeft, BookmarkCheck, Flag, MapPin, PenLine, MessageSquare, Clock, ChevronDown } from "lucide-react";
+import { ArrowLeft, BookmarkCheck, Flag, MapPin, PenLine, MessageSquare, Clock, ChevronDown, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useDashboardData } from "@/lib/dashboard/provider";
 import type { TranscriptionRecord } from "@/lib/dashboard/provider";
 import { useClasses } from "@/lib/classes/provider";
 import { MarkdownContent, MarkdownParagraph, MarkdownText } from "@/lib/utils/parse-markdown";
+import { downloadAsText, downloadAsDocx, downloadAsPdf } from "@/lib/utils/transcript-export";
 
 interface QAInteraction {
   id: string;
@@ -260,6 +267,26 @@ export default function TranscriptionDetailClient({ id }: { id: string }) {
 
   const toggleFlag = () => {
     updateTranscription(record.id, { flagged: !record.flagged });
+  };
+
+  const handleDownload = async (format: "txt" | "docx" | "pdf") => {
+    try {
+      const classCode = classInfo?.code;
+
+      switch (format) {
+        case "txt":
+          await downloadAsText(record, classCode);
+          break;
+        case "docx":
+          await downloadAsDocx(record, classCode);
+          break;
+        case "pdf":
+          await downloadAsPdf(record, classCode);
+          break;
+      }
+    } catch (error) {
+      console.error(`Failed to download transcript as ${format}:`, error);
+    }
   };
 
   return (
@@ -582,6 +609,28 @@ export default function TranscriptionDetailClient({ id }: { id: string }) {
                 <Flag className="h-4 w-4" />
                 {record.flagged ? "Clear flag" : "Flag for review"}
               </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start gap-2 h-9 text-sm"
+                  >
+                    <Download className="h-4 w-4" />
+                    Download transcript
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem onClick={() => handleDownload("pdf")}>
+                    Download as PDF
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleDownload("docx")}>
+                    Download as DOCX
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleDownload("txt")}>
+                    Download as TXT
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
 

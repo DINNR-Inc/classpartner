@@ -14,7 +14,7 @@ export const onboardingTours = [
                 content: (
                     <>
                         This is your home dashboard. From here, you can start new transcription sessions,
-                        view recent activity, and access all your classes. Let's explore the key features!
+                        view recent activity, and access all your classes. Let&apos;s explore the key features!
                     </>
                 ),
                 selector: "#onboarding-hero-section",

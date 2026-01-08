@@ -10,6 +10,7 @@
     "make": "electron-forge make",
     "publish": "electron-forge publish",
     "lint": "echo \"No linting configured\"",
+    "postinstall": "npm --prefix apps/dashboard install && npm --prefix apps/overlay install",
     "desktop:dev": "concurrently -k \"npm --prefix apps/dashboard run dev -- -p 3001\" \"npm --prefix apps/overlay run dev\" \"wait-on http://localhost:3001 http://localhost:5174 && cross-env OVERLAY_DEV_URL=http://localhost:5174 RENDERER_URL=http://localhost:3001 electron-forge start\"",
     "overlay:dev": "npm --prefix apps/overlay run dev",
     "build:web": "npm --prefix apps/dashboard run build",
