@@ -270,9 +270,11 @@ export function NavClasses() {
             </SidebarMenuItem>
           ) : classes.length === 0 ? (
             <SidebarMenuItem>
-              <SidebarMenuButton onClick={() => setAddOpen(true)} tooltip="Add your first class">
-                <BookOpen className="h-4 w-4" />
-                <span>No classes yet — add one</span>
+              <SidebarMenuButton asChild tooltip="Open classes workspace">
+                <Link href="/classes/workspace" className="flex w-full items-center gap-2">
+                  <BookOpen className="h-4 w-4" />
+                  <span>Classes</span>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ) : (
