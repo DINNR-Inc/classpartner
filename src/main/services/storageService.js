@@ -17,6 +17,12 @@ function ensureTranscriptStorage() {
     } catch (error) {
       console.error('[TranscriptStorage] Failed to backfill content:', error);
     }
+    // Backfill session metrics (duration, word count) for existing records
+    try {
+      services.transcriptStorage.backfillSessionMetrics();
+    } catch (error) {
+      console.error('[TranscriptStorage] Failed to backfill session metrics:', error);
+    }
   }
   return services.transcriptStorage;
 }

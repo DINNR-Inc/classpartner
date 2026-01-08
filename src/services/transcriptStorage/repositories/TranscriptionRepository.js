@@ -187,6 +187,49 @@ class TranscriptionRepository {
     console.log(`[TranscriptionRepository] Linked ${linked} orphaned records to sessions`);
     return linked;
   }
+
+  /**
+   * Backfill duration and word count metrics from sessions table
+   * @returns {number} Number of records updated
+   */
+  backfillSessionMetrics() {
+    // Get all transcription records that have a sessionId
+    const records = this.db.prepare(
+      `SELECT id, sessionId FROM transcription_records
+       WHERE sessionId IS NOT NULL`
+    ).all();
+
+    let updated = 0;
+    for (const record of records) {
+      try {
+        // Get session stats from the sessions table
+        const session = this.db.prepare(
+          `SELECT duration, wordCount, segmentCount FROM sessions WHERE id = ?`
+        ).get(record.sessionId);
+
+        if (session && session.duration) {
+          // Convert duration from milliseconds to minutes
+          const durationMinutes = Math.round(session.duration / 60000);
+          const wordCount = session.wordCount || 0;
+
+          // Update the transcription record
+          this.db.prepare(
+            `UPDATE transcription_records
+             SET durationMinutes = ?, wordCount = ?
+             WHERE id = ?`
+          ).run(durationMinutes, wordCount, record.id);
+
+          console.log(`[TranscriptionRepository] Updated record ${record.id} with duration=${durationMinutes}min, words=${wordCount}`);
+          updated++;
+        }
+      } catch (error) {
+        console.warn(`[TranscriptionRepository] Failed to backfill metrics for record ${record.id}:`, error);
+      }
+    }
+
+    console.log(`[TranscriptionRepository] Backfilled session metrics for ${updated} transcription records`);
+    return updated;
+  }
 }
 
 module.exports = TranscriptionRepository;

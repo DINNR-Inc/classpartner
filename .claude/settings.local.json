@@ -19,7 +19,9 @@
       "WebFetch(domain:www.electronjs.org)",
       "WebFetch(domain:github.com)",
       "WebFetch(domain:alec.is)",
-      "WebFetch(domain:stronglytyped.uk)"
+      "WebFetch(domain:stronglytyped.uk)",
+      "Bash(npm run:*)",
+      "Bash(npx tsc:*)"
     ]
   },
   "enabledMcpjsonServers": [
