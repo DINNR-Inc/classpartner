@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useTheme } from "next-themes";
 import { applyThemeSetting, applyAccentColor } from "@/lib/ui/theme";
 
 /**
@@ -54,6 +55,7 @@ const SettingsContext = React.createContext<SettingsContextValue | null>(null);
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = React.useState<GeneralSettings>(DEFAULT_SETTINGS);
   const [isLoading, setIsLoading] = React.useState(true);
+  const { setTheme } = useTheme();
 
   const electronApi = React.useMemo(
     () =>
@@ -94,7 +96,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
         setSettings(merged);
 
-        // Apply settings immediately to DOM
+        // Apply settings immediately to DOM (but not next-themes yet)
         applyThemeSetting(merged.theme);
         if (merged.accentHex) {
           applyAccentColor(merged.accentHex);
@@ -112,6 +114,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
     };
   }, [electronApi]);
+
+  // Sync theme to next-themes whenever settings.theme changes
+  React.useEffect(() => {
+    if (!isLoading) {
+      setTheme(settings.theme);
+    }
+  }, [settings.theme, isLoading, setTheme]);
 
   // Subscribe to cross-window settings updates
   React.useEffect(() => {
@@ -159,7 +168,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
           console.warn("electronAPI not available - settings will not persist");
         }
 
-        // Apply changes immediately
+        // Apply changes immediately (next-themes sync happens via effect)
         if (partial.theme !== undefined) {
           applyThemeSetting(partial.theme);
         }
