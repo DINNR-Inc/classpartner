@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, BookOpen, GraduationCap, Beaker, Calculator, Globe, Palette, Music, Code, MoreVertical, Archive, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, BookOpen, GraduationCap, Beaker, Calculator, Globe, Palette, Music, Code, MoreVertical, Archive, Trash2, Plus } from "lucide-react";
 import ClassDashboardPage from "@/components/classes/ClassDashboardPage";
 import { ClassShiftCard } from "@/components/classes/ClassShiftCard";
 import { getIconByName } from "@/components/classes/AppearanceEditor";
@@ -16,6 +16,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { ClassItem } from "@/lib/classes/provider";
 import { useClasses } from "@/lib/classes/provider";
 import { useDashboardData } from "@/lib/dashboard/provider";
@@ -28,6 +39,11 @@ import type {
   Permissions,
 } from "@/lib/types/class-dashboard";
 import { startOfWeek, format, formatDistanceToNow } from "date-fns";
+
+// Helper function to create URL-friendly slugs
+function slugify(s: string) {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+}
 
 // Utility function to get icon for a class based on its code, name, or stored icon
 function getClassIcon(classCode: string, className: string, storedIcon?: string) {
@@ -94,7 +110,7 @@ export default function ClassWorkspaceClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const classIdOrSlug = searchParams?.get("classId");
-  const { classes: activeClasses, archivedClasses, ready, archiveClass, togglePin, pinnedIds, deleteClass, updateClass } = useClasses();
+  const { classes: activeClasses, archivedClasses, ready, archiveClass, togglePin, pinnedIds, deleteClass, updateClass, addClass } = useClasses();
   const { transcriptions } = useDashboardData();
 
   const transcriptionCounts = React.useMemo(() => {
@@ -240,6 +256,9 @@ export default function ClassWorkspaceClient() {
         onUpdateAppearance={async (id, colour, colourRgb, icon) => {
           await updateClass(id, { colour, colourRgb, icon });
         }}
+        onAddClass={async (classData) => {
+          await addClass(classData as ClassItem);
+        }}
         restoreBusyId={restoreBusyId}
         restoreError={restoreError}
       />
@@ -286,6 +305,7 @@ type ClassWorkspaceLandingProps = {
   onArchive: (id: string, archive: boolean) => Promise<{ success: boolean; error?: string }>;
   onDelete: (id: string) => Promise<{ success: boolean; error?: string }>;
   onUpdateAppearance: (id: string, colour: string, colourRgb: string, icon: string) => Promise<void>;
+  onAddClass: (classData: Partial<ClassItem>) => Promise<void>;
   restoreBusyId: string | null;
   restoreError: string | null;
 };
@@ -301,6 +321,7 @@ function ClassWorkspaceLanding({
   onArchive,
   onDelete,
   onUpdateAppearance,
+  onAddClass,
   restoreBusyId,
   restoreError,
 }: ClassWorkspaceLandingProps) {
@@ -318,15 +339,129 @@ function ClassWorkspaceLanding({
   const hasArchived = archivedClasses.length > 0;
   const [isArchivedExpanded, setIsArchivedExpanded] = React.useState(false);
 
+  // Add class dialog state
+  const [addOpen, setAddOpen] = React.useState(false);
+  const [code, setCode] = React.useState("");
+  const [name, setName] = React.useState("");
+
+  const handleAdd = React.useCallback(() => {
+    const c = code.trim();
+    const n = name.trim();
+    if (!c || !n) return;
+
+    const id =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : String(Date.now());
+
+    // Generate default color based on class ID for consistency
+    const colors = [
+      { color: '#3B82F6', rgb: '59, 130, 246' },   // blue
+      { color: '#10B981', rgb: '16, 185, 129' },   // green
+      { color: '#F59E0B', rgb: '245, 158, 11' },   // amber
+      { color: '#EF4444', rgb: '239, 68, 68' },    // red
+      { color: '#8B5CF6', rgb: '139, 92, 246' },   // violet
+      { color: '#EC4899', rgb: '236, 72, 153' },   // pink
+      { color: '#06B6D4', rgb: '6, 182, 212' },    // cyan
+    ];
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) {
+      hash = id.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const defaultColor = colors[Math.abs(hash) % colors.length] ?? colors[0];
+
+    // Determine default icon based on class code/name
+    let defaultIcon = "GraduationCap";
+    const classCode = c.toLowerCase();
+    const className = n.toLowerCase();
+
+    if (classCode.includes('sci') || className.includes('science') || classCode.includes('bio') || classCode.includes('chem') || classCode.includes('phys')) {
+      defaultIcon = "Beaker";
+    } else if (classCode.includes('math') || classCode.includes('calc') || classCode.includes('alg') || className.includes('math')) {
+      defaultIcon = "Calculator";
+    } else if (classCode.includes('geo') || classCode.includes('hist') || className.includes('geography') || className.includes('history')) {
+      defaultIcon = "Globe";
+    } else if (classCode.includes('art') || className.includes('art') || className.includes('design')) {
+      defaultIcon = "Palette";
+    } else if (classCode.includes('music') || className.includes('music')) {
+      defaultIcon = "Music";
+    } else if (classCode.includes('cs') || classCode.includes('comp') || className.includes('computer') || className.includes('programming')) {
+      defaultIcon = "Code";
+    } else if (className.includes('literature') || className.includes('english') || className.includes('language')) {
+      defaultIcon = "BookOpen";
+    }
+
+    onAddClass({
+      id,
+      code: c,
+      name: n,
+      slug: slugify(`${c}-${n}`),
+      colour: defaultColor.color,
+      colourRgb: defaultColor.rgb,
+      icon: defaultIcon,
+    });
+
+    setCode("");
+    setName("");
+    setAddOpen(false);
+  }, [code, name, onAddClass]);
+
   return (
     <div className="flex flex-1 flex-col gap-10 overflow-y-auto px-1 py-4">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-normal tracking-tight md:text-3xl" style={{ fontFamily: '"Work Sans", sans-serif' }}>
-          Classes workspace
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Select a class to dive into its dashboard, or restore one you previously archived.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-normal tracking-tight md:text-3xl" style={{ fontFamily: '"Work Sans", sans-serif' }}>
+            Classes workspace
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Select a class to dive into its dashboard, or restore one you previously archived.
+          </p>
+        </div>
+
+        <Dialog open={addOpen} onOpenChange={setAddOpen}>
+          <DialogTrigger asChild>
+            <Button
+              size="sm"
+              className="h-9 rounded-xl gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Class</span>
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add a class</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-3 py-2">
+              <div className="grid gap-1">
+                <Label htmlFor="code">Module code</Label>
+                <Input
+                  id="code"
+                  placeholder="e.g., CS3240"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-1">
+                <Label htmlFor="name">Class name</Label>
+                <Input
+                  id="name"
+                  placeholder="e.g., Database Systems"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="ghost">Cancel</Button>
+              </DialogClose>
+              <Button onClick={handleAdd} disabled={!code.trim() || !name.trim()}>
+                Add
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {restoreError ? (
@@ -417,7 +552,7 @@ function ClassWorkspaceLanding({
             <CardHeader>
               <CardTitle className="text-base">No active classes yet</CardTitle>
               <CardDescription>
-                Add a class from the sidebar to start collecting transcripts and notes.
+                Click the &ldquo;Add Class&rdquo; button above to create your first class and start organizing your transcripts.
               </CardDescription>
             </CardHeader>
           </Card>
