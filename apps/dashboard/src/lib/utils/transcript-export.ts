@@ -140,6 +140,7 @@ export async function downloadAsDocx(
   const paragraphs = splitIntoParagraphs(text);
 
   // Build document sections
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const children: any[] = [];
 
   // Title
