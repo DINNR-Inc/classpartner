@@ -143,6 +143,31 @@ function setupTranscriptionHandlers() {
         const sessionStats = services.transcriptStorage.endSession(session.currentSessionId);
         console.log('[MAIN] Session ended:', session.currentSessionId, sessionStats);
 
+        // Update the transcription record with session stats
+        const recordId = session.currentSessionMeta?.recordId;
+        if (recordId) {
+          try {
+            const existingRecord = services.transcriptStorage.getTranscriptionRecord(recordId);
+            if (existingRecord) {
+              // Convert duration from milliseconds to minutes
+              const durationMinutes = sessionStats.duration ? Math.round(sessionStats.duration / 60000) : 0;
+
+              services.transcriptStorage.upsertTranscriptionRecord({
+                ...existingRecord,
+                durationMinutes,
+                wordCount: sessionStats.wordCount || 0,
+              });
+              console.log('[MAIN] Updated record', recordId, 'with session stats:', {
+                durationMinutes,
+                wordCount: sessionStats.wordCount,
+                segmentCount: sessionStats.segmentCount,
+              });
+            }
+          } catch (updateError) {
+            console.error('[MAIN] Failed to update record with session stats:', updateError);
+          }
+        }
+
         // NOTE: We intentionally DON'T send session:end to AI worker
         // This preserves context for AI queries after recording stops
         // The AI worker will reset when a new session starts

@@ -603,7 +603,7 @@ export default function TranscriptionDetailClient({ id }: { id: string }) {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Segments</span>
-                <span className="font-medium text-foreground">{qaInteractions.length}</span>
+                <span className="font-medium text-foreground">{record.segments?.length ?? 0}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Captured</span>

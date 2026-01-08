@@ -158,6 +158,10 @@ class TranscriptStorage {
     return this.transcriptionRepo.linkOrphanedRecords();
   }
 
+  backfillSessionMetrics() {
+    return this.transcriptionRepo.backfillSessionMetrics();
+  }
+
   // ===== Q&A Interactions (delegate to QARepository) =====
 
   saveQAInteraction(interaction) {
