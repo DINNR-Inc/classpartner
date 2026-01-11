@@ -5,6 +5,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import DashboardHeader from "@/components/dashboard/DashboardHeader";
 import { OnboardingWrapper } from "@/components/onboarding/OnboardingWrapper";
+import { AuthLoadingScreen } from "@/components/ui/auth-loading";
 
 /**
  * Dashboard Layout
@@ -23,14 +24,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // Show loading state while Clerk is initializing
   if (!isLoaded) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="text-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto mb-4" />
-          <p className="text-sm text-muted-foreground">Loading...</p>
-        </div>
-      </div>
-    );
+    return <AuthLoadingScreen />;
   }
 
   // Middleware should redirect, but this is a safety check

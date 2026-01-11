@@ -8,6 +8,7 @@ import { DashboardDataProvider } from "@/lib/dashboard/provider";
 import { TranscriptionStreamProvider } from "@/lib/transcription/stream-provider";
 import { SEED_CLASSES } from "@/lib/seed/data";
 import { ThemeProvider } from "@/components/theme-provider";
+import { RootLayoutWrapper } from "@/components/root-layout-wrapper";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -32,7 +33,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <ClassesProvider seed={SEED_CLASSES}>
                 <DashboardDataProvider>
                   <TranscriptionStreamProvider>
-                    {children}
+                    <RootLayoutWrapper>
+                      {children}
+                    </RootLayoutWrapper>
                   </TranscriptionStreamProvider>
                 </DashboardDataProvider>
               </ClassesProvider>
