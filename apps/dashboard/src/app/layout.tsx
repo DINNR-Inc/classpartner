@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { ClerkProvider } from "@clerk/nextjs";
 import { SettingsProvider } from "@/lib/settings/provider";
 import { ClassesProvider } from "@/lib/classes/provider";
 import { DashboardDataProvider } from "@/lib/dashboard/provider";
@@ -18,25 +19,27 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          <SettingsProvider>
-            <ClassesProvider seed={SEED_CLASSES}>
-              <DashboardDataProvider>
-                <TranscriptionStreamProvider>
-                  {children}
-                </TranscriptionStreamProvider>
-              </DashboardDataProvider>
-            </ClassesProvider>
-          </SettingsProvider>
-        </ThemeProvider>
-      </body>
-    </html>
+    <ClerkProvider>
+      <html lang="en" suppressHydrationWarning>
+        <body className={`${geistSans.variable} ${geistMono.variable} antialiased`} suppressHydrationWarning>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <SettingsProvider>
+              <ClassesProvider seed={SEED_CLASSES}>
+                <DashboardDataProvider>
+                  <TranscriptionStreamProvider>
+                    {children}
+                  </TranscriptionStreamProvider>
+                </DashboardDataProvider>
+              </ClassesProvider>
+            </SettingsProvider>
+          </ThemeProvider>
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }
