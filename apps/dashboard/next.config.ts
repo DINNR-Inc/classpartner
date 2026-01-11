@@ -6,7 +6,7 @@ const canvasShimRelative = "./src/lib/pdf/canvas-shim.ts";
 const canvasShimAbsolute = path.resolve(__dirname, "src/lib/pdf/canvas-shim.ts");
 
 const nextConfig: NextConfig = {
-  output: "export",
+  // Removed "output: export" to support Clerk middleware (requires server-side functionality)
   trailingSlash: true,
   ...(isProductionBuild ? { assetPrefix: "./" } : {}),
   images: { unoptimized: true },

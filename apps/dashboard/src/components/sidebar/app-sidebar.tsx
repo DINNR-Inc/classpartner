@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { NavClasses } from "@/components/sidebar/nav-classes";
+import { NavUser } from "@/components/sidebar/nav-user";
 import { useTranscriptionLauncher } from "@/lib/transcription/use-launcher";
 
 type NavItemConfig = Omit<NavItem, "isActive" | "items"> & { items?: NavItemConfig[] };
@@ -117,7 +118,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavClasses />
       </SidebarContent>
 
-      <SidebarFooter /> {/* Removed all content from SidebarFooter */}
+      <SidebarFooter>
+        <NavUser />
+      </SidebarFooter>
     </Sidebar>
   );
 }
