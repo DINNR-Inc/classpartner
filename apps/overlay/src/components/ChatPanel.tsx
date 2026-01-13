@@ -405,15 +405,16 @@ export function ChatPanel({
                                             )}
                                         >
                                             {msg.content}
-                                            {msg.type === 'user' && msg.useExtra && (
-                                                <div className="flex items-center justify-end gap-1 mt-1.5 pt-1 border-t border-emerald-500/20">
-                                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[8px] font-medium text-emerald-300 bg-emerald-500/20 border border-emerald-500/20 rounded-full">
-                                                        <Globe className="size-2" />
-                                                        Extra: On
-                                                    </span>
-                                                </div>
-                                            )}
                                         </MessageContent>
+                                    )}
+                                    {/* Extra badge for user messages - rendered outside MessageContent to avoid stringify issues */}
+                                    {msg.type === 'user' && msg.useExtra && (
+                                        <div className="flex items-center justify-end gap-1 mt-1.5">
+                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[8px] font-medium text-emerald-300 bg-emerald-500/20 border border-emerald-500/20 rounded-full">
+                                                <Globe className="size-2" />
+                                                Extra: On
+                                            </span>
+                                        </div>
                                     )}
 
                                     {/* Copy action for AI messages */}

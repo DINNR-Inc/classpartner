@@ -24,6 +24,7 @@ const state = {
   // session tracking
   currentSessionId: null,
   currentClassId: null,
+  sessionStartTime: null,           // track session start for relative timestamp calculation
   firstSummaryOfSession: true,      // track if this is the first summary of the session
 
   // summarization cadence
@@ -114,7 +115,11 @@ function hybridScore(vectorScore, keywordScore, alpha = 0.7) {
 }
 
 function getRollingText() {
-  const cutoff = now() - state.summaryWindowMs;
+  // Calculate cutoff based on session elapsed time (relative timestamps)
+  const sessionElapsed = state.sessionStartTime ? now() - state.sessionStartTime : 0;
+  const cutoff = Math.max(0, sessionElapsed - state.summaryWindowMs);
+
+  // Filter segments within the rolling window using relative timestamps
   const recent = state.segments.filter((s) => !s.__context && (s.endMs ?? 0) >= cutoff);
   const fallback = state.segments.filter((s) => !s.__context).slice(-6); // fallback to last ~6
   const chosen = recent.length ? recent : fallback;
@@ -139,6 +144,7 @@ function resetSessionBuffers() {
   state.contextSegments = [];
   state.lastSummaryAt = 0;
   state.firstSummaryOfSession = true;
+  state.sessionStartTime = null;
 }
 
 function buildContextPrimer(maxChars = 500) {
@@ -490,16 +496,34 @@ async function rerankResults(query, hits, topN = 20) {
   try {
     // Score each segment with cross-encoder
     for (const [_score, item, source] of topHits) {
-      const seg = source === 'memory' || source === 'recent' ? state.segments[item] : item;
-      if (!seg?.text || typeof seg.text !== 'string') {
-        rerankedScores.push([0, item, source]);
-        continue;
-      }
+      try {
+        const seg = source === 'memory' || source === 'recent' ? state.segments[item] : item;
 
-      // Cross-encoder input: object with text (query) and text_pair (passage)
-      const result = await reranker({ text: query, text_pair: seg.text }, { topk: 1 });
-      const crossScore = result?.[0]?.score ?? 0;
-      rerankedScores.push([crossScore, item, source]);
+        // Robust text extraction - handle various segment structures
+        let textContent = null;
+        if (seg && typeof seg === 'object') {
+          textContent = typeof seg.text === 'string' ? seg.text : null;
+        }
+
+        if (!textContent || textContent.trim().length === 0) {
+          rerankedScores.push([_score * 0.5, item, source]); // Keep original score but penalize
+          continue;
+        }
+
+        // Ensure query is also a valid string
+        if (typeof query !== 'string' || query.trim().length === 0) {
+          rerankedScores.push([_score, item, source]);
+          continue;
+        }
+
+        // Cross-encoder input: object with text (query) and text_pair (passage)
+        const result = await reranker({ text: query, text_pair: textContent }, { topk: 1 });
+        const crossScore = result?.[0]?.score ?? 0;
+        rerankedScores.push([crossScore, item, source]);
+      } catch (segError) {
+        // If individual segment scoring fails, keep original score
+        rerankedScores.push([_score, item, source]);
+      }
     }
 
     // Sort by cross-encoder scores
@@ -1082,6 +1106,7 @@ parentPort.on('message', async (msg) => {
       resetSessionBuffers();
       state.currentSessionId = msg.payload.sessionId;
       state.currentClassId = msg.payload.classId || null;
+      state.sessionStartTime = now(); // Track session start for relative timestamp calculation
       await loadClassContextPrimer(GLOBAL_CONTEXT_CLASS_ID);
       if (state.currentClassId) {
         await loadClassContextPrimer(state.currentClassId);
@@ -1103,10 +1128,17 @@ parentPort.on('message', async (msg) => {
     if (msg?.type === 'segment') {
       const seg = msg.payload;
       if (seg?.text) {
-        // Normalize timestamps (treat tiny numbers as "now")
-        const MIN_MS = 946684800000; // Jan 1, 2000
-        if (typeof seg.endMs !== 'number' || seg.endMs < MIN_MS) seg.endMs = now();
-        if (typeof seg.startMs !== 'number' || seg.startMs < MIN_MS) seg.startMs = seg.endMs - 2000;
+        // Normalize timestamps - Deepgram provides relative timestamps (ms from audio start)
+        // We preserve these relative timestamps for accurate timing within the session
+        // Only fallback to session-relative time if timestamps are completely missing
+        const sessionElapsed = state.currentSessionId ? now() - (state.sessionStartTime || now()) : 0;
+
+        if (typeof seg.endMs !== 'number' || seg.endMs < 0) {
+          seg.endMs = sessionElapsed;
+        }
+        if (typeof seg.startMs !== 'number' || seg.startMs < 0) {
+          seg.startMs = Math.max(0, seg.endMs - 2000);
+        }
 
         // Store segment in memory
         state.segments.push(seg);
