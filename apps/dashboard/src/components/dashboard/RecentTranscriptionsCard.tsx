@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowRight, FileText, GraduationCap } from "lucide-react";
+import { ArrowRight, FileText, GraduationCap, Clock } from "lucide-react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { useDashboardData } from "@/lib/dashboard/provider";
 import { useClasses } from "@/lib/classes/provider";
 import { getIconByName } from "@/components/classes/AppearanceEditor";
 import { Badge } from "@/components/ui/badge";
+import { formatDuration } from "@/components/classes/components/shared";
 
 export default function RecentTranscriptionsCard({ className = "" }: { className?: string }) {
   const { recentTranscriptions, ready } = useDashboardData();
@@ -61,10 +62,11 @@ export default function RecentTranscriptionsCard({ className = "" }: { className
       ) : (
         <div className="-mx-6">
           {/* Table Header */}
-          <div className="grid grid-cols-[1fr_auto_auto] gap-4 px-6 py-2 text-xs font-medium text-muted-foreground border-b border-border/50">
+          <div className="grid grid-cols-[1fr_auto_auto_auto] gap-4 px-6 py-2 text-xs font-medium text-muted-foreground border-b border-border/50">
             <div>Title</div>
-            <div className="w-32">Date</div>
-            <div className="text-right w-32">Class</div>
+            <div className="w-28">Date</div>
+            <div className="w-20">Duration</div>
+            <div className="text-right w-24">Class</div>
           </div>
 
           {/* Table Body */}
@@ -80,7 +82,7 @@ export default function RecentTranscriptionsCard({ className = "" }: { className
                 <Link
                   key={tx.id}
                   href={`/transcriptions/view?id=${tx.id}`}
-                  className="grid grid-cols-[1fr_auto_auto] gap-4 items-center py-3 px-6 hover:bg-muted/50 transition-colors group"
+                  className="grid grid-cols-[1fr_auto_auto_auto] gap-4 items-center py-3 px-6 hover:bg-muted/50 transition-colors group"
                 >
                   {/* Title */}
                   <div className="flex items-center gap-3 min-w-0">
@@ -101,12 +103,17 @@ export default function RecentTranscriptionsCard({ className = "" }: { className
                   </div>
 
                   {/* Date */}
-                  <div className="text-sm text-muted-foreground w-32 whitespace-nowrap">
+                  <div className="text-sm text-muted-foreground w-28 whitespace-nowrap">
                     {format(parseISO(tx.createdAt), "MMM d, h:mma")}
                   </div>
 
+                  {/* Duration */}
+                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground w-20">
+                    <span>{formatDuration(tx.durationMinutes)}</span>
+                  </div>
+
                   {/* Class */}
-                  <div className="flex justify-end w-32">
+                  <div className="flex justify-end w-24">
                     {classInfo ? (
                       <Badge
                         variant="secondary"

@@ -31,16 +31,37 @@ class SessionRepository {
   endSession(sessionId) {
     const endTime = Date.now();
 
-    // Get session stats
-    const stats = this.db.prepare(`
+    // Get segment stats from DB
+    const segmentStats = this.db.prepare(`
       SELECT
         COUNT(*) as segmentCount,
-        SUM(LENGTH(text) - LENGTH(REPLACE(text, ' ', '')) + 1) as wordCount,
         MIN(startMs) as firstSegmentMs,
         MAX(endMs) as lastSegmentMs
       FROM segments
       WHERE sessionId = ?
     `).get(sessionId);
+
+    // Calculate word count programmatically for accuracy
+    // This handles empty text, multiple spaces, and edge cases properly
+    const segments = this.db.prepare(`
+      SELECT text FROM segments WHERE sessionId = ?
+    `).all(sessionId);
+
+    let wordCount = 0;
+    for (const seg of segments) {
+      if (seg.text && typeof seg.text === 'string') {
+        // Split on whitespace, filter empty strings, count words
+        const words = seg.text.trim().split(/\s+/).filter(w => w.length > 0);
+        wordCount += words.length;
+      }
+    }
+
+    const stats = {
+      segmentCount: segmentStats.segmentCount,
+      wordCount: wordCount,
+      firstSegmentMs: segmentStats.firstSegmentMs,
+      lastSegmentMs: segmentStats.lastSegmentMs
+    };
 
     const startTimeResult = this.db.prepare(`
       SELECT startTime FROM sessions WHERE id = ?

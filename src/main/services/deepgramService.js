@@ -40,11 +40,13 @@ function setupDeepgramEventHandlers(onTranscription) {
         '';
 
       if (isFinal && text.trim() && onTranscription) {
+        // Preserve Deepgram's relative timestamps (ms from audio stream start)
+        // Only use null as fallback - let the AI worker handle normalization if needed
         onTranscription({
           id: data?.id || cryptoRandomId(),
           text: text.trim(),
-          startMs: data?.startMs ?? null,
-          endMs: data?.endMs ?? Date.now(),
+          startMs: typeof data?.startMs === 'number' ? data.startMs : null,
+          endMs: typeof data?.endMs === 'number' ? data.endMs : null,
         });
       }
     } catch (e) {
