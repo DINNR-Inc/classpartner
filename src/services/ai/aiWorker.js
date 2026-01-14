@@ -126,6 +126,121 @@ function getRollingText() {
   return chosen.map((s) => s.text).join(' ').trim();
 }
 
+/* -------------------- FULL TRANSCRIPT SUMMARY (for session end) -------------------- */
+/**
+ * Splits text into chunks at sentence boundaries
+ */
+function chunkTranscript(text, maxChars) {
+  const chunks = [];
+  const sentences = text.split(/(?<=[.!?])\s+/);
+  let currentChunk = '';
+
+  for (const sentence of sentences) {
+    if ((currentChunk + ' ' + sentence).length > maxChars && currentChunk.length > 0) {
+      chunks.push(currentChunk.trim());
+      currentChunk = sentence;
+    } else {
+      currentChunk = currentChunk ? currentChunk + ' ' + sentence : sentence;
+    }
+  }
+
+  if (currentChunk.trim()) {
+    chunks.push(currentChunk.trim());
+  }
+
+  return chunks;
+}
+
+/**
+ * Generates a comprehensive summary of the entire transcript.
+ * Uses map-reduce chunking for long transcripts to handle token limits.
+ */
+async function generateComprehensiveSummary(fullTranscript, promptContext = {}) {
+  if (!fullTranscript || fullTranscript.length < 100) {
+    return 'Transcript too short to summarize.';
+  }
+
+  // Token limit estimation: ~4 chars per token, leave room for output
+  // Conservative limits to work with most LLM providers
+  const MAX_CHARS_PER_CHUNK = 24000; // ~6000 tokens per chunk
+
+  // Build context note from guidelines
+  const contextNote = buildPromptContext();
+  const guidelinesNote = contextNote.globalGuidelines || contextNote.classGuidelines
+    ? `\n\nGuidelines: ${contextNote.globalGuidelines} ${contextNote.classGuidelines}`.trim()
+    : '';
+
+  // If transcript fits in one chunk, summarize directly
+  if (fullTranscript.length <= MAX_CHARS_PER_CHUNK) {
+    const prompt = `Create a comprehensive summary of this complete lecture transcript.${guidelinesNote}
+
+Include:
+- Main topics covered in order
+- Key concepts and definitions introduced
+- Important formulas, equations, or examples (if any)
+- Action items, assignments, or next steps mentioned
+- Connections to previous material (if referenced)
+
+Write a clear, well-structured summary that captures the full scope of the lecture.
+
+Transcript:
+${fullTranscript}`;
+
+    return await llmCall('summarize', prompt, promptContext);
+  }
+
+  // For longer transcripts, use map-reduce approach
+  const chunks = chunkTranscript(fullTranscript, MAX_CHARS_PER_CHUNK);
+  post('ai:log', { message: `Generating comprehensive summary: ${chunks.length} chunks from ${fullTranscript.length} chars` });
+
+  // Phase 1: Summarize each chunk
+  const chunkSummaries = [];
+  for (let i = 0; i < chunks.length; i++) {
+    const chunkPrompt = `Summarize this section (part ${i + 1} of ${chunks.length}) of a lecture.${guidelinesNote}
+
+Focus on:
+- Main points covered in this section
+- Key terms or concepts introduced
+- Any examples or demonstrations
+- Keep it concise but capture all important information
+
+Lecture section:
+${chunks[i]}`;
+
+    try {
+      const summary = await llmCall('summarize', chunkPrompt, promptContext);
+      chunkSummaries.push(`[Part ${i + 1}] ${summary}`);
+      post('ai:log', { message: `Summarized chunk ${i + 1}/${chunks.length}` });
+    } catch (e) {
+      post('ai:log', { message: `Failed to summarize chunk ${i + 1}: ${e.message}` });
+      // Continue with other chunks even if one fails
+    }
+  }
+
+  if (chunkSummaries.length === 0) {
+    throw new Error('Failed to summarize any chunks of the transcript');
+  }
+
+  // Phase 2: Combine summaries into final comprehensive summary
+  const combinedText = chunkSummaries.join('\n\n');
+
+  const finalPrompt = `These are summaries of different parts of a lecture, in chronological order.${guidelinesNote}
+
+Combine them into ONE coherent, comprehensive summary that:
+- Flows logically from beginning to end
+- Highlights the main themes and learning objectives
+- Lists key terms, definitions, and concepts
+- Includes any action items, assignments, or next steps
+- Removes redundancy while keeping all important information
+
+Write a well-structured summary that gives a complete picture of the entire lecture.
+
+Section summaries:
+${combinedText}`;
+
+  return await llmCall('summarize', finalPrompt, promptContext);
+}
+
 function buildPromptContext() {
   const ctx = state.modelContext || {};
   const classGuidelinesRaw = state.currentClassId ? ctx.classContexts?.[state.currentClassId] : undefined;
@@ -1122,6 +1237,23 @@ parentPort.on('message', async (msg) => {
       resetSessionBuffers();
       state.currentSessionId = null;
       state.currentClassId = null;
+      return;
+    }
+
+    // Generate comprehensive summary for the full transcript (triggered on session stop)
+    if (msg?.type === 'session:generate-final-summary') {
+      const { requestId, fullTranscript, promptContext } = msg.payload || {};
+      post('ai:log', { message: `Generating final summary for ${fullTranscript?.length || 0} chars` });
+      try {
+        const summary = await generateComprehensiveSummary(fullTranscript, promptContext || {});
+        post('session:final-summary:result', { requestId, success: true, summary });
+      } catch (error) {
+        post('session:final-summary:result', {
+          requestId,
+          success: false,
+          error: String(error?.message ?? error),
+        });
+      }
       return;
     }
 
