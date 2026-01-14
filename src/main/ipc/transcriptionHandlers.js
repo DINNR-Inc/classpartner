@@ -132,7 +132,7 @@ function setupTranscriptionHandlers() {
   });
 
   // Stop transcription
-  ipcMain.handle('stop-transcription', () => {
+  ipcMain.handle('stop-transcription', async () => {
     try {
       services.deepgram?.disconnect();
       services.aiPipeline?.flush();
@@ -145,6 +145,28 @@ function setupTranscriptionHandlers() {
 
         // Update the transcription record with session stats
         const recordId = session.currentSessionMeta?.recordId;
+
+        // Generate comprehensive summary from full transcript
+        let comprehensiveSummary = null;
+        try {
+          // Get all segments for this session to build the full transcript
+          const segments = services.transcriptStorage.getSegmentsBySession(session.currentSessionId);
+          if (segments && segments.length > 0) {
+            const fullTranscript = segments.map((s) => s.text).join(' ');
+
+            // Only generate summary if we have meaningful content (at least 200 chars)
+            if (fullTranscript.length > 200 && services.aiPipeline) {
+              console.log('[MAIN] Generating comprehensive summary for', fullTranscript.length, 'chars');
+
+              comprehensiveSummary = await services.aiPipeline.generateFinalSummary(fullTranscript, {});
+              console.log('[MAIN] Comprehensive summary generated:', comprehensiveSummary?.length, 'chars');
+            }
+          }
+        } catch (summaryError) {
+          console.error('[MAIN] Failed to generate comprehensive summary:', summaryError);
+          // Continue without comprehensive summary - don't fail the stop operation
+        }
+
         if (recordId) {
           try {
             const existingRecord = services.transcriptStorage.getTranscriptionRecord(recordId);
@@ -152,16 +174,32 @@ function setupTranscriptionHandlers() {
               // Convert duration from milliseconds to minutes
               const durationMinutes = sessionStats.duration ? Math.round(sessionStats.duration / 60000) : 0;
 
-              services.transcriptStorage.upsertTranscriptionRecord({
+              const updatePayload = {
                 ...existingRecord,
                 durationMinutes,
                 wordCount: sessionStats.wordCount || 0,
-              });
+              };
+
+              // Add comprehensive summary if we generated one
+              if (comprehensiveSummary) {
+                updatePayload.summary = comprehensiveSummary;
+              }
+
+              services.transcriptStorage.upsertTranscriptionRecord(updatePayload);
               console.log('[MAIN] Updated record', recordId, 'with session stats:', {
                 durationMinutes,
                 wordCount: sessionStats.wordCount,
                 segmentCount: sessionStats.segmentCount,
+                hasSummary: !!comprehensiveSummary,
               });
+
+              // Notify renderer of updated summary
+              if (comprehensiveSummary) {
+                sendToAll('transcription-record:update', {
+                  id: recordId,
+                  summary: comprehensiveSummary,
+                });
+              }
             }
           } catch (updateError) {
             console.error('[MAIN] Failed to update record with session stats:', updateError);
@@ -177,7 +215,13 @@ function setupTranscriptionHandlers() {
         // session.currentSessionId = null;
         // session.currentSessionMeta = { classId: null, recordId: null };
         session.currentSessionStartedAt = null;
-        return { success: true, message: 'Transcription stopped', sessionId: returnSessionId, stats: sessionStats };
+        return {
+          success: true,
+          message: 'Transcription stopped',
+          sessionId: returnSessionId,
+          stats: sessionStats,
+          hasSummary: !!comprehensiveSummary,
+        };
       }
 
       return { success: true, message: 'Transcription stopped' };

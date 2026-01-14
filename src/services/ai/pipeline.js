@@ -71,6 +71,42 @@ class AIPipeline extends EventEmitter {
     });
   }
 
+  /**
+   * Generate a comprehensive summary of the full transcript.
+   * Used when transcription ends to create a complete summary.
+   * @param {string} fullTranscript - The complete transcript text
+   * @param {object} promptContext - Optional context for prompts (guidelines, etc.)
+   * @returns {Promise<string>} The comprehensive summary
+   */
+  generateFinalSummary(fullTranscript, promptContext = {}) {
+    return new Promise((resolve, reject) => {
+      const requestId = 'final_' + Math.random().toString(36).slice(2);
+
+      const onMsg = (msg) => {
+        if (msg?.type === 'session:final-summary:result' && msg?.payload?.requestId === requestId) {
+          this.worker.off('message', onMsg);
+          if (msg.payload.success) {
+            resolve(msg.payload.summary);
+          } else {
+            reject(new Error(msg.payload.error || 'Final summary generation failed'));
+          }
+        }
+      };
+
+      this.worker.on('message', onMsg);
+      this.worker.postMessage({
+        type: 'session:generate-final-summary',
+        payload: { requestId, fullTranscript, promptContext },
+      });
+
+      // Longer timeout for comprehensive summary (2 minutes)
+      setTimeout(() => {
+        this.worker.off('message', onMsg);
+        reject(new Error('Final summary generation timeout'));
+      }, 120000);
+    });
+  }
+
   // Streaming query with callbacks
   queryStream(query, opts = {}, callbacks = {}) {
     const id = 'q_' + Math.random().toString(36).slice(2);
