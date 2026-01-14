@@ -882,27 +882,36 @@ async function answerQueryFast(query, opts = {}) {
     // When disabled, restrict to transcript/snippets only
     const useExtra = opts.useExtra === true;
 
-    const prompt = useExtra
-      ? `You are a knowledgeable assistant helping with lecture questions. You have access to class snippets AND your general knowledge.
+    // Unified comprehensive prompt for both modes (matches streaming mode)
+    const prompt = `You are an educational assistant helping students understand lecture material. ${
+      useExtra
+        ? 'You have access to class snippets AND your general knowledge to provide comprehensive answers.'
+        : 'Answer based strictly on the class snippets provided.'
+    }
 
 Query: ${query}
 
-Class Snippets (for context):
+Class Snippets (from the lecture):
 ${combinedSnippets || '(No snippets available)'}
 
 Instructions:
-- Use the class snippets to ground your answer in what was discussed in the lecture.
-- You may use your general knowledge to provide additional context, explanations, or clarifications that go beyond the snippets.
-- Clearly distinguish between what's from the lecture content and what's from your general knowledge if relevant.
-- Provide a comprehensive, helpful answer.`
-      : `You are an assistant answering based on class snippets.
-Query: ${query}
-Snippets:
-${combinedSnippets}
+- Provide a comprehensive, educational answer that helps the student deeply understand the topic
+- **Emphasize key terms**, formulas, and definitions using bold markdown
+- Structure your answer with clear explanations:
+  1. Start with the core concept or direct answer to the question
+  2. Provide detailed explanation with context
+  3. Include relevant examples or applications
+  4. If applicable, explain the reasoning or derivation
+${useExtra
+  ? '- Use the class snippets to ground your answer in what was discussed in the lecture\n- Enhance with your general knowledge to provide additional context, explanations, or clarifications\n- Clearly distinguish lecture content from supplementary knowledge when relevant (e.g., "From the lecture..." vs "Additionally...")'
+  : '- Use only information from the provided snippets\n- If the snippets don\'t contain enough information, explain what\'s available and what\'s missing\n- Do not add external knowledge beyond what\'s in the snippets'
+}
+- For mathematical content, present formulas clearly and explain the variables
+- Be thorough and educational - prioritize helping the student learn over brevity
 
-Answer succinctly. If insufficient context, say so.`;
+Your goal is to provide the kind of comprehensive answer a tutor would give, not a quick lookup.`;
 
-    const answer = await llmCall('summarize', prompt, buildPromptContext()); // cheap single-pass
+    const answer = await llmCall('answerQuery', prompt, buildPromptContext()); // uses comprehensive prompt directly
     return { mode: 'qa', answer, snippets: combinedSnippets, cached, useExtra };
   } catch (e) {
     return { mode: 'snippets', snippets: combinedSnippets, cached, error: String(e?.message ?? e) };
@@ -1186,26 +1195,34 @@ parentPort.on('message', async (msg) => {
           const { snippets, cached } = contextResult;
           const useExtra = opts.useExtra === true;
 
-          // Build the prompt
-          const prompt = useExtra
-            ? `You are a knowledgeable assistant helping with lecture questions. You have access to class snippets AND your general knowledge.
+          // Build the prompt - unified comprehensive style for both modes
+          const prompt = `You are an educational assistant helping students understand lecture material. ${
+            useExtra
+              ? 'You have access to class snippets AND your general knowledge to provide comprehensive answers.'
+              : 'Answer based strictly on the class snippets provided.'
+          }
 
 Query: ${query}
 
-Class Snippets (for context):
+Class Snippets (from the lecture):
 ${snippets || '(No snippets available)'}
 
 Instructions:
-- Use the class snippets to ground your answer in what was discussed in the lecture.
-- You may use your general knowledge to provide additional context, explanations, or clarifications that go beyond the snippets.
-- Clearly distinguish between what's from the lecture content and what's from your general knowledge if relevant.
-- Provide a comprehensive, helpful answer.`
-            : `You are an assistant answering based on class snippets.
-Query: ${query}
-Snippets:
-${snippets}
+- Provide a comprehensive, educational answer that helps the student deeply understand the topic
+- **Emphasize key terms**, formulas, and definitions using bold markdown
+- Structure your answer with clear explanations:
+  1. Start with the core concept or direct answer to the question
+  2. Provide detailed explanation with context
+  3. Include relevant examples or applications
+  4. If applicable, explain the reasoning or derivation
+${useExtra
+  ? '- Use the class snippets to ground your answer in what was discussed in the lecture\n- Enhance with your general knowledge to provide additional context, explanations, or clarifications\n- Clearly distinguish lecture content from supplementary knowledge when relevant (e.g., "From the lecture..." vs "Additionally...")'
+  : '- Use only information from the provided snippets\n- If the snippets don\'t contain enough information, explain what\'s available and what\'s missing\n- Do not add external knowledge beyond what\'s in the snippets'
+}
+- For mathematical content, present formulas clearly and explain the variables
+- Be thorough and educational - prioritize helping the student learn over brevity
 
-Answer succinctly. If insufficient context, say so.`;
+Your goal is to provide the kind of comprehensive answer a tutor would give, not a quick lookup.`;
 
           // Send initial metadata
           post('ai:query:start', { id, snippets, cached, useExtra });
@@ -1222,7 +1239,7 @@ Answer succinctly. If insufficient context, say so.`;
           } catch (streamError) {
             // If streaming fails, fall back to non-streaming
             post('ai:query:chunk', { id, chunk: '\n[Streaming failed, generating full response...]\n' });
-            const fallbackAnswer = await llmCall('summarize', prompt, buildPromptContext());
+            const fallbackAnswer = await llmCall('answerQuery', prompt, buildPromptContext());
             post('ai:query:done', { id, answer: fallbackAnswer, mode: 'qa' });
           }
         } catch (e) {
