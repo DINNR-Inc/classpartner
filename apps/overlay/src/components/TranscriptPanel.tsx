@@ -1,6 +1,7 @@
-import { useEffect, useRef, useMemo } from 'react';
-import { Wand2, Check } from 'lucide-react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { Wand2, Check, ArrowDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Button } from './ui/button';
 import type { TranscriptSegment } from '../hooks/useTranscription';
 
 interface TranscriptPanelProps {
@@ -29,14 +30,10 @@ export function TranscriptPanel({
   getCleanedText,
   isBlockCleaned,
 }: TranscriptPanelProps) {
+  // Manual scroll detection with refs and state
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  // Auto-scroll to bottom when new content is added
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [finalSegments, interimText]);
+  const [isAtBottom, setIsAtBottom] = useState(true);
+  const [userHasScrolled, setUserHasScrolled] = useState(false);
 
   // Group segments by minute using their actual timestamps
   const groupedSegments = useMemo(() => {
@@ -104,6 +101,51 @@ export function TranscriptPanel({
     return groups;
   }, [finalSegments, isRecording, getCleanedText, isBlockCleaned]);
 
+  // Auto-scroll to bottom when new content arrives (unless user has scrolled away)
+  useEffect(() => {
+    if (scrollRef.current && !userHasScrolled) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      setIsAtBottom(true);
+    }
+  }, [finalSegments, interimText, userHasScrolled]);
+
+  // Detect when user scrolls away from bottom
+  const handleScroll = useCallback(() => {
+    if (!scrollRef.current) return;
+
+    const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
+    const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
+    const atBottom = distanceFromBottom < 50; // 50px threshold
+
+    setIsAtBottom(atBottom);
+
+    // If user manually scrolled away from bottom, pause autoscroll
+    if (!atBottom) {
+      setUserHasScrolled(true);
+    }
+  }, []);
+
+  // Scroll to bottom function for resume button
+  const scrollToBottom = useCallback(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
+      setUserHasScrolled(false);
+      setIsAtBottom(true);
+    }
+  }, []);
+
+  // Attach scroll event listener
+  useEffect(() => {
+    const scrollElement = scrollRef.current;
+    if (!scrollElement) return;
+
+    scrollElement.addEventListener('scroll', handleScroll, { passive: true });
+    return () => scrollElement.removeEventListener('scroll', handleScroll);
+  }, [handleScroll]);
+
   // Format text with markdown-like syntax
   const formatText = (text: string) => {
     // Bold: **text**
@@ -141,10 +183,10 @@ export function TranscriptPanel({
         </div>
       </div>
 
-      {/* Scrollable content area */}
+      {/* Scrollable content area with resume button */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden"
+        className="relative flex-1 overflow-y-auto overflow-x-hidden"
       >
         {finalSegments.length === 0 && !interimText ? (
           <div className="flex flex-col items-center justify-center h-full min-h-[200px] text-center p-4">
@@ -199,6 +241,21 @@ export function TranscriptPanel({
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Resume autoscroll button - only show when user has scrolled away */}
+        {!isAtBottom && userHasScrolled && (
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={scrollToBottom}
+              className="shadow-lg backdrop-blur-xl bg-white/10 border border-white/20 hover:bg-white/20 text-white"
+            >
+              <ArrowDown className="w-4 h-4 mr-2" />
+              Resume autoscroll
+            </Button>
           </div>
         )}
       </div>

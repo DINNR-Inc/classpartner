@@ -259,8 +259,18 @@ function openAIProvider(cfg) {
     return content;
   };
 
+  // Q&A function that uses prompts directly without modification (for comprehensive answers)
+  const answerQuery = async (prompt, context = {}) =>
+    (await chat(
+      [
+        { role: 'system', content: buildSummarySystemPrompt(context) },
+        { role: 'user', content: prompt }, // Use prompt directly, no modification
+      ],
+      { temperature: 0.25 } // Match streaming temperature
+    )).trim();
+
   const embed = async () => { throw new Error('Embeddings not provided by OpenAI provider here'); }
-  return { summarize, extractActions, keywords, embed, lostRecap };
+  return { summarize, extractActions, keywords, embed, lostRecap, answerQuery };
 }
 
 /* ---------------- OpenRouter (chat only) ---------------- */
@@ -332,8 +342,18 @@ function openRouterProvider(cfg) {
     return content;
   };
 
+  // Q&A function that uses prompts directly without modification (for comprehensive answers)
+  const answerQuery = async (prompt, context = {}) =>
+    (await chat(
+      [
+        { role: 'system', content: buildSummarySystemPrompt(context) },
+        { role: 'user', content: prompt }, // Use prompt directly, no modification
+      ],
+      { temperature: 0.25 } // Match streaming temperature
+    )).trim();
+
   const embed = async () => { throw new Error('Embeddings not supported via OpenRouter'); }
-  return { summarize, extractActions, keywords, embed, lostRecap };
+  return { summarize, extractActions, keywords, embed, lostRecap, answerQuery };
 }
 
 /* ---------------- Local embeddings (Xenova) ---------------- */
@@ -448,7 +468,7 @@ function geminiProvider(cfg) {
         model: geminiModel,
         system: buildSummarySystemPrompt(context),
         prompt: text,
-        temperature: 0.3
+        temperature: 0.25 // Lowered from 0.3 for more focused educational responses
       });
 
       for await (const chunk of result.textStream) {
@@ -461,8 +481,26 @@ function geminiProvider(cfg) {
     }
   };
 
+  // Q&A function that uses prompts directly without modification (for comprehensive answers)
+  const answerQuery = async (prompt, context = {}) => {
+    console.log('[GEMINI] Answer query, prompt length:', prompt.length);
+    try {
+      const { text: result } = await generateText({
+        model: geminiModel,
+        system: buildSummarySystemPrompt(context),
+        prompt: prompt, // Use directly, no modification
+        temperature: 0.25 // Match streaming temperature
+      });
+      console.log('[GEMINI] Query answer generated successfully, length:', result.length);
+      return result.trim();
+    } catch (error) {
+      console.error('[GEMINI] Answer query error:', error.message);
+      throw new Error(`Gemini answer query failed: ${error.message}`);
+    }
+  };
+
   const embed = async () => { throw new Error('Embeddings not provided by Gemini provider here'); };
-  return { summarize, summarizeStream, extractActions, keywords, embed, lostRecap };
+  return { summarize, summarizeStream, extractActions, keywords, embed, lostRecap, answerQuery };
 }
 
 /* ---------------- Hybrids ---------------- */

@@ -239,14 +239,16 @@ Please provide a brief, clear recap of the main points that were just discussed.
               <ResizablePanelGroup direction="vertical" className="h-full">
                 {/* Transcript Panel - Always visible */}
                 <ResizablePanel defaultSize={visiblePanels.aiInsights ? 65 : 100} minSize={30}>
-                  <TranscriptPanel
-                    interimText={interimText}
-                    finalSegments={finalSegments}
-                    isRecording={isRecording}
-                    isCleaningUp={isCleaningUp}
-                    getCleanedText={getCleanedText}
-                    isBlockCleaned={isBlockCleaned}
-                  />
+                  <div className="h-full w-full overflow-hidden">
+                    <TranscriptPanel
+                      interimText={interimText}
+                      finalSegments={finalSegments}
+                      isRecording={isRecording}
+                      isCleaningUp={isCleaningUp}
+                      getCleanedText={getCleanedText}
+                      isBlockCleaned={isBlockCleaned}
+                    />
+                  </div>
                 </ResizablePanel>
 
                 {visiblePanels.aiInsights && (

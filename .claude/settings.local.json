@@ -27,5 +27,6 @@
   },
   "enabledMcpjsonServers": [
     "shadcn"
-  ]
+  ],
+  "enableAllProjectMcpServers": true
 }
