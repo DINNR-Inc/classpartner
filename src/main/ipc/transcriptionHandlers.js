@@ -95,6 +95,14 @@ function setupTranscriptionHandlers() {
         },
       });
 
+      // Log session-class association for debugging
+      console.log(`[SESSION] Started session ${session.currentSessionId} with classId: ${classId || 'none'} (source: ${classIdSource})`);
+      if (classId) {
+        console.log(`[SESSION] AI worker will search class materials for classId: ${classId}`);
+      } else {
+        console.warn(`[SESSION] No classId - AI chat will NOT include uploaded class materials`);
+      }
+
       await services.deepgram.connect();
       console.log('[MAIN] Transcription started with session:', session.currentSessionId);
 

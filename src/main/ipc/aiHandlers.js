@@ -40,7 +40,8 @@ function setupAiHandlers() {
             context: result.context || null,
             markerMs: Date.now() - (session.currentSessionStartedAt || Date.now()),
             metadata: {
-              relevantSegments: result.relevantSegments?.length || 0,
+              relevantSegments: Array.isArray(result.relevantSegments) ? result.relevantSegments : [],
+              segmentCount: result.relevantSegments?.length || 0,
               contextUsed: Boolean(result.context),
             },
           };
@@ -87,7 +88,8 @@ function setupAiHandlers() {
                 context: result.context || null,
                 markerMs: Date.now() - (session.currentSessionStartedAt || Date.now()),
                 metadata: {
-                  relevantSegments: result.relevantSegments?.length || 0,
+                  relevantSegments: Array.isArray(result.relevantSegments) ? result.relevantSegments : [],
+                  segmentCount: result.relevantSegments?.length || 0,
                   contextUsed: Boolean(result.context),
                   streaming: true,
                 },
