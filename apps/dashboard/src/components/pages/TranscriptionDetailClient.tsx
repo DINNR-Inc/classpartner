@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
-import { ArrowLeft, BookmarkCheck, Flag, MapPin, PenLine, MessageSquare, Clock, ChevronDown, Download } from "lucide-react";
+import { ArrowLeft, BookmarkCheck, Flag, MapPin, PenLine, MessageSquare, Clock, ChevronDown, ChevronRight, Download, FileText, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,6 +20,16 @@ import { useClasses } from "@/lib/classes/provider";
 import { MarkdownContent, MarkdownParagraph, MarkdownText } from "@/lib/utils/parse-markdown";
 import { downloadAsText, downloadAsDocx, downloadAsPdf } from "@/lib/utils/transcript-export";
 
+interface SourceSegment {
+  id: string;
+  text: string;
+  startMs: number | null;
+  endMs: number | null;
+  source: "transcript" | "class" | "global";
+  fileName: string | null;
+  score: number | null;
+}
+
 interface QAInteraction {
   id: string;
   sessionId: string;
@@ -29,7 +39,12 @@ interface QAInteraction {
   answer: string;
   context?: string;
   markerMs?: number;
-  metadata?: Record<string, unknown>;
+  metadata?: {
+    relevantSegments?: SourceSegment[];
+    segmentCount?: number;
+    contextUsed?: boolean;
+    streaming?: boolean;
+  };
 }
 
 const STATUS_OPTIONS = [
@@ -37,6 +52,15 @@ const STATUS_OPTIONS = [
   { value: "in-progress", label: "Resume in overlay" },
   { value: "draft", label: "Save as draft" },
 ];
+
+// Format timestamp in MM:SS format
+function formatTimestamp(ms: number | null): string {
+  if (ms === null || ms === undefined) return "--:--";
+  const totalSeconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+}
 
 // Reusable collapsible section component
 function CollapsibleSection({
@@ -512,9 +536,60 @@ export default function TranscriptionDetailClient({ id }: { id: string }) {
                           <MarkdownParagraph className="text-sm leading-relaxed text-foreground/90">
                             {qa.answer}
                           </MarkdownParagraph>
-                          {qa.metadata?.relevantSegments !== undefined && (
+
+                          {/* Source Segments Display */}
+                          {qa.metadata?.relevantSegments && Array.isArray(qa.metadata.relevantSegments) && qa.metadata.relevantSegments.length > 0 && (
+                            <div className="mt-3 pt-3 border-t border-border/30">
+                              <details className="group">
+                                <summary className="cursor-pointer text-[11px] text-muted-foreground hover:text-foreground transition-colors list-none flex items-center gap-1.5">
+                                  <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
+                                  <span>
+                                    Based on {qa.metadata.relevantSegments.length} source{qa.metadata.relevantSegments.length !== 1 ? "s" : ""}
+                                  </span>
+                                </summary>
+                                <div className="mt-2 space-y-2 pl-4 border-l-2 border-border">
+                                  {qa.metadata.relevantSegments.map((segment: SourceSegment, idx: number) => (
+                                    <div
+                                      key={segment.id || idx}
+                                      className="text-[11px] p-2 rounded bg-muted/50 hover:bg-muted transition-colors"
+                                    >
+                                      {/* Source Type Badge */}
+                                      <div className="flex items-center gap-2 mb-1">
+                                        {segment.source === "class" && (
+                                          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400">
+                                            <FileText className="h-3 w-3" />
+                                            {segment.fileName || "Class Material"}
+                                          </span>
+                                        )}
+                                        {segment.source === "global" && (
+                                          <span className="inline-flex items-center gap-1 text-[10px] text-purple-600 dark:text-purple-400">
+                                            <BookOpen className="h-3 w-3" />
+                                            Global Reference
+                                          </span>
+                                        )}
+                                        {segment.source === "transcript" && segment.startMs !== null && (
+                                          <span className="inline-flex items-center gap-1 text-[10px] text-blue-600 dark:text-blue-400">
+                                            <Clock className="h-3 w-3" />
+                                            {formatTimestamp(segment.startMs)} - {formatTimestamp(segment.endMs)}
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      {/* Segment Text Preview */}
+                                      <p className="text-muted-foreground leading-relaxed">
+                                        {segment.text}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </details>
+                            </div>
+                          )}
+
+                          {/* Fallback for old Q&A without segment data */}
+                          {qa.metadata?.segmentCount !== undefined && (!qa.metadata.relevantSegments || !Array.isArray(qa.metadata.relevantSegments)) && (
                             <p className="mt-2 pt-2 border-t border-border/30 text-[11px] text-muted-foreground">
-                              Based on {String(qa.metadata.relevantSegments)} relevant transcript segments
+                              Based on {qa.metadata.segmentCount} relevant transcript segment{qa.metadata.segmentCount !== 1 ? "s" : ""}
                             </p>
                           )}
                         </div>

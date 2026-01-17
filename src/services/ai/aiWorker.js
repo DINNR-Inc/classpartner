@@ -865,17 +865,41 @@ async function answerQueryFast(query, opts = {}) {
 
     for (const classId of searchTargets) {
       try {
+        const searchStartTime = Date.now();
         const kbResults = await requestClassContextSearch(classId, qv, Math.max(k, 8), memoryIds);
-        kbResults.forEach((r) => {
-          kbHits.push([
-            r.score,
-            { ...r.segment, __context: true, classId },
-            classId === GLOBAL_CONTEXT_CLASS_ID ? 'global' : 'class',
-          ]);
-        });
+        const searchDuration = Date.now() - searchStartTime;
+
+        if (kbResults && kbResults.length > 0) {
+          post('ai:log', {
+            message: `Found ${kbResults.length} class materials (${classId === GLOBAL_CONTEXT_CLASS_ID ? 'global' : classId}) in ${searchDuration}ms. Top score: ${kbResults[0]?.score?.toFixed(3) || 'N/A'}`,
+          });
+
+          kbResults.forEach((r) => {
+            kbHits.push([
+              r.score,
+              { ...r.segment, __context: true, classId, __retrievalSource: classId === GLOBAL_CONTEXT_CLASS_ID ? 'global' : 'class' },
+              classId === GLOBAL_CONTEXT_CLASS_ID ? 'global' : 'class',
+            ]);
+          });
+        } else {
+          post('ai:log', {
+            message: `No relevant class materials found for ${classId === GLOBAL_CONTEXT_CLASS_ID ? 'global' : classId} (searched ${searchDuration}ms)`,
+          });
+        }
       } catch (e) {
-        post('ai:log', { message: `Class context search failed (${classId}): ${e.message}` });
+        post('ai:log', {
+          message: `⚠️ Class context search FAILED (${classId === GLOBAL_CONTEXT_CLASS_ID ? 'global' : classId}): ${e.message}. Documents NOT included in answer.`,
+          error: true,
+        });
       }
+    }
+
+    // Alert if classId is set but no documents were retrieved
+    if (searchTargets.size > 0 && kbHits.length === 0 && state.currentClassId) {
+      post('ai:log', {
+        message: `⚠️ No class materials retrieved despite classId being set. This may indicate: (1) No documents uploaded to class, (2) Search query doesn't match documents, or (3) Documents haven't been embedded yet.`,
+        warning: true,
+      });
     }
   }
 
@@ -913,6 +937,22 @@ async function answerQueryFast(query, opts = {}) {
     ? expandSegmentsWithContext(retrievedSegments, state.segments)
     : retrievedSegments;
 
+  // Extract structured segment data for persistence (limit to 20 segments)
+  const relevantSegments = expandedSegments
+    .filter(seg => seg && seg.id && seg.text)
+    .slice(0, 20)  // Limit to prevent database bloat
+    .map(seg => ({
+      id: seg.id,
+      text: seg.text.slice(0, 200),  // Truncate text to 200 chars
+      startMs: seg.startMs || null,
+      endMs: seg.endMs || null,
+      source: seg.__context
+        ? (seg.classId === GLOBAL_CONTEXT_CLASS_ID ? 'global' : 'class')
+        : 'transcript',
+      fileName: seg.metadata?.source || null,
+      score: null,
+    }));
+
   // 5. Format context
   const includedIds = new Set();
   const sourceCounts = { memory: 0, disk: 0, class: 0, global: 0, recent: 0, expanded: 0 };
@@ -934,14 +974,15 @@ async function answerQueryFast(query, opts = {}) {
       const sourceLabel =
         seg.__context
           ? seg.classId === GLOBAL_CONTEXT_CLASS_ID
-            ? '[Global Context]'
-            : '[Class Context]'
+            ? `[📚 Global Reference]`
+            : `[📄 Class Material${seg.metadata?.source ? ': ' + seg.metadata.source : ''}]`
           : seg.__expanded
             ? `[Adjacent] [${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`
             : source === 'recent'
               ? `[Recent] [${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`
               : `[${fmtTs(seg.startMs)}-${fmtTs(seg.endMs)}]`;
-      const origin = seg.metadata?.source ? ` (${seg.metadata.source})` : '';
+      // For class materials, filename is already in sourceLabel, so don't duplicate
+      const origin = (seg.__context && seg.metadata?.source) ? '' : (seg.metadata?.source ? ` (${seg.metadata.source})` : '');
       return `• ${sourceLabel} ${seg.text}${origin}`;
     })
     .filter(Boolean);
@@ -956,13 +997,14 @@ async function answerQueryFast(query, opts = {}) {
   for (const seg of state.contextSegments) {
     if (!seg?.text) continue;
     if (includedIds.has(seg.id)) continue;
-    const sourceLabel = seg.classId === GLOBAL_CONTEXT_CLASS_ID ? '[Global Context]' : '[Class Context]';
-    const origin = seg.metadata?.source ? ` (${seg.metadata.source})` : '';
+    const sourceLabel = seg.classId === GLOBAL_CONTEXT_CLASS_ID
+      ? `[📚 Global Reference]`
+      : `[📄 Class Material${seg.metadata?.source ? ': ' + seg.metadata.source : ''}]`;
     if (qv && nq) {
-      extraContextSnippets.push(`• ${sourceLabel} ${seg.text}${origin}`);
+      extraContextSnippets.push(`• ${sourceLabel} ${seg.text}`);
       includedIds.add(seg.id);
     } else if (queryLower && seg.text.toLowerCase().includes(queryLower)) {
-      extraContextSnippets.push(`• ${sourceLabel} ${seg.text}${origin}`);
+      extraContextSnippets.push(`• ${sourceLabel} ${seg.text}`);
       includedIds.add(seg.id);
     }
     if (extraContextSnippets.length >= Math.max(3, Math.ceil(k / 2))) break;
@@ -973,9 +1015,10 @@ async function answerQueryFast(query, opts = {}) {
     primer.forEach((seg) => {
       if (!seg?.text) return;
       if (includedIds.has(seg.id)) return;
-      const sourceLabel = seg.classId === GLOBAL_CONTEXT_CLASS_ID ? '[Global Context]' : '[Class Context]';
-      const origin = seg.metadata?.source ? ` (${seg.metadata.source})` : '';
-      extraContextSnippets.push(`• ${sourceLabel} ${seg.text}${origin}`);
+      const sourceLabel = seg.classId === GLOBAL_CONTEXT_CLASS_ID
+        ? `[📚 Global Reference]`
+        : `[📄 Class Material${seg.metadata?.source ? ': ' + seg.metadata.source : ''}]`;
+      extraContextSnippets.push(`• ${sourceLabel} ${seg.text}`);
       includedIds.add(seg.id);
     });
   }
@@ -989,6 +1032,17 @@ async function answerQueryFast(query, opts = {}) {
     diskHits: diskHits.length,
     classHits: kbHits.length,
   };
+
+  // Log source breakdown for answer attribution
+  const sourceBreakdown = {
+    transcript: sourceCounts.memory + sourceCounts.recent + sourceCounts.expanded + sourceCounts.disk,
+    classMaterials: sourceCounts.class,
+    globalMaterials: sourceCounts.global,
+  };
+  post('ai:log', {
+    message: `Answer sources: ${sourceBreakdown.transcript} transcript segments, ${sourceBreakdown.classMaterials} class materials, ${sourceBreakdown.global} global references`,
+    sourceBreakdown,
+  });
 
   if (opts.mode === 'snippets') return { mode: 'snippets', snippets: combinedSnippets, cached };
 
@@ -1027,9 +1081,9 @@ ${useExtra
 Your goal is to provide the kind of comprehensive answer a tutor would give, not a quick lookup.`;
 
     const answer = await llmCall('answerQuery', prompt, buildPromptContext()); // uses comprehensive prompt directly
-    return { mode: 'qa', answer, snippets: combinedSnippets, cached, useExtra };
+    return { mode: 'qa', answer, snippets: combinedSnippets, relevantSegments, cached, useExtra };
   } catch (e) {
-    return { mode: 'snippets', snippets: combinedSnippets, cached, error: String(e?.message ?? e) };
+    return { mode: 'snippets', snippets: combinedSnippets, relevantSegments: [], cached, error: String(e?.message ?? e) };
   }
 }
 
@@ -1235,9 +1289,17 @@ parentPort.on('message', async (msg) => {
       if (state.currentClassId) {
         await loadClassContextPrimer(state.currentClassId);
       }
-      post('ai:log', {
-        message: `Session started: ${state.currentSessionId}; contextChunks=${state.contextSegments.length}`,
-      });
+
+      // Log classId status for debugging document context integration
+      if (state.currentClassId) {
+        post('ai:log', {
+          message: `Session started with classId: ${state.currentClassId}. Class materials will be searched. Total contextChunks=${state.contextSegments.length}`,
+        });
+      } else {
+        post('ai:log', {
+          message: `Session started without classId. Only transcript will be used for Q&A. Total contextChunks=${state.contextSegments.length}`,
+        });
+      }
       return;
     }
 
@@ -1323,8 +1385,8 @@ parentPort.on('message', async (msg) => {
       if (opts?.stream === true) {
         try {
           // First get context snippets (non-streaming part)
-          const contextResult = await answerQueryFast(query, { ...opts, mode: 'snippets' });
-          const { snippets, cached } = contextResult;
+          const contextResult = await answerQueryFast(query, { ...opts, mode: 'qa' });
+          const { snippets, cached, relevantSegments } = contextResult;
           const useExtra = opts.useExtra === true;
 
           // Build the prompt - unified comprehensive style for both modes
@@ -1367,12 +1429,12 @@ Your goal is to provide the kind of comprehensive answer a tutor would give, not
               post('ai:query:chunk', { id, chunk });
             }
             // Send completion message
-            post('ai:query:done', { id, answer: fullAnswer, mode: 'qa' });
+            post('ai:query:done', { id, answer: fullAnswer, mode: 'qa', snippets, cached, relevantSegments });
           } catch (streamError) {
             // If streaming fails, fall back to non-streaming
             post('ai:query:chunk', { id, chunk: '\n[Streaming failed, generating full response...]\n' });
             const fallbackAnswer = await llmCall('answerQuery', prompt, buildPromptContext());
-            post('ai:query:done', { id, answer: fallbackAnswer, mode: 'qa' });
+            post('ai:query:done', { id, answer: fallbackAnswer, mode: 'qa', snippets, cached, relevantSegments });
           }
         } catch (e) {
           post('ai:query:error', { id, error: String(e?.message ?? e) });

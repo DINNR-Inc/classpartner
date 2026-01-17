@@ -142,7 +142,7 @@ class AIPipeline extends EventEmitter {
           case 'ai:query:done':
             clearTimeout(timeout);
             cleanup();
-            const result = { ...metadata, answer: msg.payload.answer, mode: msg.payload.mode };
+            const result = { ...metadata, answer: msg.payload.answer, mode: msg.payload.mode, relevantSegments: msg.payload.relevantSegments };
             onDone?.(result);
             resolve(result);
             break;
