@@ -44,7 +44,7 @@ declare global {
       isAlwaysOnTop: () => Promise<boolean>;
       getWindowBounds: () => Promise<{ width: number; height: number; x: number; y: number }>;
       resizeWindow: (width: number, height: number) => void;
-      stopTranscription: () => Promise<{ success: boolean; message?: string; error?: string; sessionId?: string; stats?: any }>;
+      stopTranscription: (elapsedSeconds?: number) => Promise<{ success: boolean; message?: string; error?: string; sessionId?: string; stats?: any }>;
       sendAudioData: (data: number[]) => Promise<void>;
       onTranscriptionData: (callback: (data: TranscriptionData) => void) => void;
       onTranscriptionStatus: (callback: (status: string) => void) => void;

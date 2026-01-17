@@ -21,6 +21,9 @@ declare global {
           summary?: string | null;
           keyPoints?: string[] | null;
           actionItems?: string[] | null;
+          durationMinutes?: number | null;
+          wordCount?: number | null;
+          segmentCount?: number | null;
         }) => void
       ) => (() => void) | void;
     };

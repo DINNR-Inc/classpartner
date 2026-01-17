@@ -565,7 +565,31 @@ export function useRecording() {
   const [micGain, setMicGain] = useState(1.0);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [sampleRateWarning, setSampleRateWarning] = useState<string | null>(null);
+  const [elapsedTime, setElapsedTime] = useState(0);
   const audioServiceRef = useRef<AudioService>(new AudioService());
+  const elapsedTimeRef = useRef(0);
+
+  // Track elapsed time while recording - continues from where it left off on pause/resume
+  useEffect(() => {
+    if (!isRecording) return;
+
+    // Don't reset - continue from current elapsed time
+    const interval = setInterval(() => {
+      setElapsedTime(prev => {
+        const newValue = prev + 1;
+        elapsedTimeRef.current = newValue;
+        return newValue;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [isRecording]);
+
+  // Reset timer - called when overlay closes or explicitly needed
+  const resetTimer = useCallback(() => {
+    setElapsedTime(0);
+    elapsedTimeRef.current = 0;
+  }, []);
 
   const startRecording = useCallback(async (deviceId?: string) => {
     if (!window.transcription || !window.electronAPI) {
@@ -632,14 +656,17 @@ export function useRecording() {
 
   const stopRecording = useCallback(async () => {
     try {
+      // Capture elapsed time before stopping (use ref for accuracy)
+      const finalElapsedSeconds = elapsedTimeRef.current;
+
       setIsRecording(false);
 
       // Stop audio recording
       audioServiceRef.current.stopRecording();
 
-      // Stop Deepgram transcription
+      // Stop Deepgram transcription and send elapsed time
       if (window.electronAPI) {
-        await window.electronAPI.stopTranscription();
+        await window.electronAPI.stopTranscription(finalElapsedSeconds);
       }
 
       setCurrentSessionId(null);
@@ -670,8 +697,10 @@ export function useRecording() {
     micGain,
     currentSessionId,
     sampleRateWarning,
+    elapsedTime,
     startRecording,
     stopRecording,
     updateMicGain,
+    resetTimer,
   };
 }

@@ -140,8 +140,11 @@ function setupTranscriptionHandlers() {
   });
 
   // Stop transcription
-  ipcMain.handle('stop-transcription', async () => {
+  ipcMain.handle('stop-transcription', async (_event, options = {}) => {
     try {
+      // Extract elapsed time from overlay (in seconds)
+      const elapsedSeconds = typeof options?.elapsedSeconds === 'number' ? options.elapsedSeconds : null;
+
       services.deepgram?.disconnect();
       services.aiPipeline?.flush();
 
@@ -179,8 +182,18 @@ function setupTranscriptionHandlers() {
           try {
             const existingRecord = services.transcriptStorage.getTranscriptionRecord(recordId);
             if (existingRecord) {
-              // Convert duration from milliseconds to minutes
-              const durationMinutes = sessionStats.duration ? Math.round(sessionStats.duration / 60000) : 0;
+              // Use elapsed time from overlay if available, otherwise fall back to session stats
+              // elapsedSeconds is in seconds, convert to minutes
+              const durationMinutes = elapsedSeconds !== null
+                ? Math.max(1, Math.ceil(elapsedSeconds / 60))
+                : (sessionStats.duration ? Math.max(1, Math.round(sessionStats.duration / 60000)) : 0);
+
+              console.log('[MAIN] Duration calculation:', {
+                elapsedSeconds,
+                sessionStatsDuration: sessionStats.duration,
+                durationMinutes,
+                source: elapsedSeconds !== null ? 'overlay-timer' : 'session-stats',
+              });
 
               const updatePayload = {
                 ...existingRecord,
@@ -201,13 +214,14 @@ function setupTranscriptionHandlers() {
                 hasSummary: !!comprehensiveSummary,
               });
 
-              // Notify renderer of updated summary
-              if (comprehensiveSummary) {
-                sendToAll('transcription-record:update', {
-                  id: recordId,
-                  summary: comprehensiveSummary,
-                });
-              }
+              // Notify renderer of updated record including duration
+              sendToAll('transcription-record:update', {
+                id: recordId,
+                durationMinutes,
+                wordCount: sessionStats.wordCount || 0,
+                segmentCount: sessionStats.segmentCount || 0,
+                ...(comprehensiveSummary ? { summary: comprehensiveSummary } : {}),
+              });
             }
           } catch (updateError) {
             console.error('[MAIN] Failed to update record with session stats:', updateError);
