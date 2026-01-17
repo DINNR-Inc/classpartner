@@ -208,6 +208,9 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
             summary?: string | null;
             keyPoints?: string[] | null;
             actionItems?: string[] | null;
+            durationMinutes?: number | null;
+            wordCount?: number | null;
+            segmentCount?: number | null;
           }) => void
         ) => (() => void) | void;
       };
@@ -225,6 +228,8 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
                 summary: payload.summary ?? record.summary,
                 keyPoints: payload.keyPoints ?? record.keyPoints,
                 actionItems: payload.actionItems ?? record.actionItems,
+                durationMinutes: typeof payload.durationMinutes === 'number' ? payload.durationMinutes : record.durationMinutes,
+                wordCount: typeof payload.wordCount === 'number' ? payload.wordCount : record.wordCount,
               }
             : record
         )

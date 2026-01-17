@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react"
 import { Volume2 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -14,6 +13,7 @@ interface HeaderBarProps {
   onMicGainChange: (gain: number) => void;
   onRecordToggle: () => void;
   sampleRateWarning?: string | null;
+  elapsedTime: number;
 }
 
 export function HeaderBar({
@@ -25,21 +25,8 @@ export function HeaderBar({
   onMicGainChange,
   onRecordToggle,
   sampleRateWarning,
+  elapsedTime,
 }: HeaderBarProps) {
-  // Timer state - accumulates across sessions, only resets on app refresh
-  const [elapsedTime, setElapsedTime] = useState(0);
-
-  // Update elapsed time every second while recording
-  useEffect(() => {
-    if (!isRecording) return;
-
-    const interval = setInterval(() => {
-      setElapsedTime(prev => prev + 1);
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [isRecording]);
-
   // Format time as HH:MM:SS
   const formatTime = (seconds: number) => {
     const hrs = Math.floor(seconds / 3600);

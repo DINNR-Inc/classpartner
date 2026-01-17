@@ -47,7 +47,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Transcription features
   startTranscription: (metadata) => ipcRenderer.invoke('start-transcription', metadata),
-  stopTranscription: () => ipcRenderer.invoke('stop-transcription'),
+  stopTranscription: (elapsedSeconds) => ipcRenderer.invoke('stop-transcription', { elapsedSeconds }),
   sendAudioData: (audioData) => ipcRenderer.invoke('send-audio-data', audioData),
   getTranscriptionStatus: () => ipcRenderer.invoke('get-transcription-status'),
 
@@ -96,7 +96,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
  */
 contextBridge.exposeInMainWorld("transcription", {
   start: (metadata) => ipcRenderer.invoke("start-transcription", metadata),
-  stop: () => ipcRenderer.invoke("stop-transcription"),
+  stop: (elapsedSeconds) => ipcRenderer.invoke("stop-transcription", { elapsedSeconds }),
   status: () => ipcRenderer.invoke("get-transcription-status"),
   sendAudio: (uint8) => ipcRenderer.invoke("send-audio-data", uint8),
 

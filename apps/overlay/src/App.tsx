@@ -38,6 +38,7 @@ function App() {
   const {
     isRecording,
     micGain,
+    elapsedTime,
     startRecording,
     stopRecording,
     updateMicGain,
@@ -228,6 +229,7 @@ Please provide a brief, clear recap of the main points that were just discussed.
         audioSource={audioSource}
         onAudioSourceChange={handleAudioSourceChange}
         onRecordToggle={handleRecordToggle}
+        elapsedTime={elapsedTime}
       />
 
       {/* Main Content */}

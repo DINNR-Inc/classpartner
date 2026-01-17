@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { format, parseISO, subDays, subMonths, isAfter } from "date-fns";
-import { FolderOpen, Search, Clock, Calendar, Filter, Check, X, Plus } from "lucide-react";
+import { FolderOpen, Search, Calendar, Filter, Check, X, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -344,9 +344,8 @@ export default function TranscriptionsPage() {
                       </div>
 
                       {/* Duration */}
-                      <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                        <Clock className="h-3.5 w-3.5" />
-                        <span>{formatDuration(tx.durationMinutes)}</span>
+                      <div className="text-sm text-muted-foreground">
+                        {formatDuration(tx.durationMinutes)}
                       </div>
                     </div>
                   </Link>

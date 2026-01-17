@@ -119,14 +119,17 @@ export function TranscriptionStreamProvider({ children }: React.PropsWithChildre
         const nextSegments: TranscriptSegment[] = [...(prev.segments ?? []), { id: segmentId, text: trimmed, startMs, endMs }];
         const content = prev.content ? `${prev.content}\n${trimmed}` : trimmed;
         const words = trimmed.split(/\s+/).filter(Boolean).length;
+        // Note: During recording, we track estimated duration from segment timestamps
+        // but the actual duration comes from the overlay timer when recording stops
         const durationMinutes = (() => {
           if (typeof endMs === "number") {
-            return Math.max(prev.durationMinutes ?? 0, Math.max(1, Math.round(endMs / 60000)));
+            // Don't force minimum of 1 during recording - let the final duration come from overlay
+            return Math.max(prev.durationMinutes ?? 0, Math.round(endMs / 60000));
           }
           if (prev.segments?.length) {
             const last = prev.segments[prev.segments.length - 1];
             if (last?.endMs) {
-              return Math.max(prev.durationMinutes ?? 0, Math.max(1, Math.round(last.endMs / 60000)));
+              return Math.max(prev.durationMinutes ?? 0, Math.round(last.endMs / 60000));
             }
           }
           return prev.durationMinutes ?? 0;
@@ -232,9 +235,12 @@ export function TranscriptionStreamProvider({ children }: React.PropsWithChildre
               : prev.content
               ? `${prev.content.split("\n").slice(0, 2).join(" ")}…`
               : "Recording completed."),
+          // Note: durationMinutes is now set by the main process via transcription-record:update event
+          // Only set a fallback if no duration was received (edge case)
           durationMinutes:
-            prev.durationMinutes ||
-            Math.max(1, differenceInMinutes(new Date(), new Date(prev.createdAt))),
+            prev.durationMinutes > 0
+              ? prev.durationMinutes
+              : Math.max(1, differenceInMinutes(new Date(), new Date(prev.createdAt))),
         }));
         setActiveRecordId(null);
         setActiveSessionId(null);
