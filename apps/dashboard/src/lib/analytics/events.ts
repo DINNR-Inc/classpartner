@@ -134,9 +134,7 @@ export type DocumentRemovedProps = {
 
 // Onboarding Events
 
-export type OnboardingStartedProps = {
-  // No additional properties needed
-}
+export type OnboardingStartedProps = Record<string, never>
 
 export type OnboardingStepViewedProps = {
   step_number: number

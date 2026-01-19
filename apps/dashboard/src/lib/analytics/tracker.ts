@@ -26,7 +26,7 @@ import { useCallback } from 'react'
  * })
  * ```
  */
-export function trackEvent(eventName: string, properties?: Record<string, any>) {
+export function trackEvent(eventName: string, properties?: Record<string, unknown>) {
   try {
     if (typeof window !== 'undefined' && posthog && posthog.__loaded) {
       posthog.capture(eventName, properties)
@@ -61,7 +61,7 @@ export function useTracking() {
   const posthogClient = usePostHog()
 
   const track = useCallback(
-    (eventName: string, properties?: Record<string, any>) => {
+    (eventName: string, properties?: Record<string, unknown>) => {
       try {
         if (posthogClient) {
           posthogClient.capture(eventName, properties)
@@ -93,7 +93,7 @@ export function useTracking() {
  * })
  * ```
  */
-export function identifyUser(userId: string, properties?: Record<string, any>) {
+export function identifyUser(userId: string, properties?: Record<string, unknown>) {
   try {
     if (typeof window !== 'undefined' && posthog && posthog.__loaded) {
       posthog.identify(userId, properties)

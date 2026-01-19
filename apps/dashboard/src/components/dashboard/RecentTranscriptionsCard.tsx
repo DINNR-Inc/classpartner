@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, FileText, GraduationCap, Clock } from "lucide-react";
+import { ArrowRight, FileText, GraduationCap } from "lucide-react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { useDashboardData } from "@/lib/dashboard/provider";

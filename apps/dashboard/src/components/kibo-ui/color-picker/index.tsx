@@ -94,7 +94,7 @@ export const ColorPicker = ({
         setSaturation(s || 0);
         setLightness(l || 0);
         setAlpha((color.alpha() || 1) * 100);
-      } catch (error) {
+      } catch {
         console.warn("Invalid color value:", value);
       }
     }
@@ -288,8 +288,8 @@ export const ColorPickerEyeDropper = ({
       setSaturation(s);
       setLightness(l);
       setAlpha(100);
-    } catch (error) {
-      console.error("EyeDropper failed:", error);
+    } catch {
+      console.error("EyeDropper failed");
     }
   };
 

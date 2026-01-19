@@ -6,7 +6,6 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   BookOpen,
   NotebookPen,
-  FileText,
   Home,
   Mic,
   Settings,
@@ -27,7 +26,6 @@ import {
 import { useDashboardData } from "@/lib/dashboard/provider";
 import { useClasses } from "@/lib/classes/provider";
 import { useTranscriptionLauncher } from "@/lib/transcription/use-launcher";
-import { Skeleton } from "@/components/ui/skeleton";
 
 export function CommandSearch() {
   const [open, setOpen] = React.useState(false);

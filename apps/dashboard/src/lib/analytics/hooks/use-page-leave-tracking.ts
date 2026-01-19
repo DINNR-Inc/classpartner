@@ -99,8 +99,10 @@ export function usePageLeaveTracking(options?: PageLeaveTrackingOptions) {
 
   // Track pageleave on unmount
   useEffect(() => {
+    const startTime = pageLoadTime.current
+
     return () => {
-      const timeOnPage = Date.now() - pageLoadTime.current
+      const timeOnPage = Date.now() - startTime
 
       trackPageLeave({
         page_path: pathname,
