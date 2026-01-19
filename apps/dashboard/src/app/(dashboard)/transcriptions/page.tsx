@@ -19,7 +19,6 @@ import { useDashboardData } from "@/lib/dashboard/provider";
 import { useClasses } from "@/lib/classes/provider";
 import { Badge } from "@/components/ui/badge";
 import { getIconByName } from "@/components/classes/AppearanceEditor";
-import { cn } from "@/lib/utils";
 
 function formatDuration(minutes: number) {
   if (!minutes) return "—";
