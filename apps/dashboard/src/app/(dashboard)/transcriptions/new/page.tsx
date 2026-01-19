@@ -215,7 +215,7 @@ export default function NewTranscriptionPage() {
               <Shield className="mt-0.5 h-4 w-4 text-primary" />
               <div>
                 Notes are saved as full transcriptions with AI-generated summaries, key points, and action items.
-                They're stored locally and can be queried using AI chat.
+                They&apos;re stored locally and can be queried using AI chat.
               </div>
             </div>
           </CardContent>
