@@ -226,6 +226,7 @@ contextBridge.exposeInMainWorld("transcriptStorage", {
   deleteTranscription: (id) => ipcRenderer.invoke("storage:transcriptions:delete", id),
   getQABySession: (sessionId) => ipcRenderer.invoke("storage:qa:get-by-session", sessionId),
   getQAByRecord: (recordId) => ipcRenderer.invoke("storage:qa:get-by-record", recordId),
+  saveNoteWithAI: (payload) => ipcRenderer.invoke("notes:save-with-ai", payload),
 });
 
 contextBridge.exposeInMainWorld("transcriptionEvents", {

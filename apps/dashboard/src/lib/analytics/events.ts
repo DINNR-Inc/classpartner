@@ -24,6 +24,7 @@ export const EVENTS = {
   TRANSCRIPTION_STARTED: 'transcription_started',
   TRANSCRIPTION_STOPPED: 'transcription_stopped',
   TRANSCRIPTION_EXPORTED: 'transcription_exported',
+  MANUAL_NOTE_CREATED: 'manual_note_created',
 
   // Class Management Events
   CLASS_CREATED: 'class_created',
@@ -72,6 +73,15 @@ export type TranscriptionExportedProps = {
   session_id: string
   format: 'docx' | 'pdf'
   segment_count?: number
+}
+
+export type ManualNoteCreatedProps = {
+  has_class: boolean
+  class_id?: string
+  text_length: number
+  segment_count: number
+  ai_success: boolean
+  processing_time_ms: number
 }
 
 // Class Management Events
@@ -164,6 +174,7 @@ export type EventProperties =
   | TranscriptionStartedProps
   | TranscriptionStoppedProps
   | TranscriptionExportedProps
+  | ManualNoteCreatedProps
   | ClassCreatedProps
   | ClassUpdatedProps
   | ClassDeletedProps

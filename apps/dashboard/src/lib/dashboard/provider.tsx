@@ -220,20 +220,50 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
 
     const unsubscribe = eventsBridge.onUpdate((payload) => {
       if (!payload?.id) return;
-      setTranscriptions((prev) =>
-        prev.map((record) =>
-          record.id === payload.id
-            ? {
-                ...record,
-                summary: payload.summary ?? record.summary,
-                keyPoints: payload.keyPoints ?? record.keyPoints,
-                actionItems: payload.actionItems ?? record.actionItems,
-                durationMinutes: typeof payload.durationMinutes === 'number' ? payload.durationMinutes : record.durationMinutes,
-                wordCount: typeof payload.wordCount === 'number' ? payload.wordCount : record.wordCount,
-              }
-            : record
-        )
-      );
+
+      setTranscriptions((prev) => {
+        const existingIndex = prev.findIndex((record) => record.id === payload.id);
+
+        if (existingIndex >= 0) {
+          // Update existing record
+          return prev.map((record) =>
+            record.id === payload.id
+              ? {
+                  ...record,
+                  summary: payload.summary ?? record.summary,
+                  keyPoints: payload.keyPoints ?? record.keyPoints,
+                  actionItems: payload.actionItems ?? record.actionItems,
+                  durationMinutes: typeof payload.durationMinutes === 'number' ? payload.durationMinutes : record.durationMinutes,
+                  wordCount: typeof payload.wordCount === 'number' ? payload.wordCount : record.wordCount,
+                  status: payload.status ?? record.status,
+                }
+              : record
+          );
+        } else {
+          // Add new record
+          const newRecord: TranscriptionRecord = {
+            id: payload.id,
+            title: (payload as { title?: string }).title || 'Untitled',
+            classId: (payload as { classId?: string | null }).classId || undefined,
+            sessionId: (payload as { sessionId?: string | null }).sessionId || undefined,
+            createdAt: typeof (payload as { createdAt?: number }).createdAt === 'number'
+              ? new Date((payload as { createdAt: number }).createdAt).toISOString()
+              : new Date().toISOString(),
+            durationMinutes: payload.durationMinutes || 0,
+            wordCount: payload.wordCount || 0,
+            status: ((payload as { status?: string }).status as TranscriptionRecordStatus) || 'completed',
+            summary: payload.summary || undefined,
+            keyPoints: payload.keyPoints || undefined,
+            actionItems: payload.actionItems || undefined,
+            content: undefined,
+            tags: ['manual-entry'],
+            flagged: false,
+          };
+
+          // Add to beginning of array (most recent first)
+          return [newRecord, ...prev];
+        }
+      });
     });
 
     return () => {

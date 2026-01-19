@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { formatDistanceToNow } from "date-fns";
-import { Mic, NotebookPen, Shield, StickyNote, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Mic, NotebookPen, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -12,107 +12,65 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useTranscriptionLauncher } from "@/lib/transcription/use-launcher";
-import { useDashboardData } from "@/lib/dashboard/provider";
 import { useClasses } from "@/lib/classes/provider";
-
-type QuickNote = {
-  id: string;
-  title: string;
-  content: string;
-  createdAt: string;
-};
-
-const QUICK_NOTES_KEY = "cp_manual_quick_notes";
+import { trackEvent } from "@/lib/analytics/tracker";
+import { EVENTS } from "@/lib/analytics/events";
+import { cn } from "@/lib/utils";
 
 export default function NewTranscriptionPage() {
+  const router = useRouter();
   const { launch, launching, dialog } = useTranscriptionLauncher();
-  const { addTranscription } = useDashboardData();
   const { classes } = useClasses();
+
+  // Manual entry state
   const [manualTitle, setManualTitle] = React.useState("");
   const [manualClassId, setManualClassId] = React.useState<string | undefined>();
   const [manualNotes, setManualNotes] = React.useState("");
-  const [savedDraft, setSavedDraft] = React.useState(false);
-  const [quickNotes, setQuickNotes] = React.useState<QuickNote[]>([]);
-  const [noteTitle, setNoteTitle] = React.useState("");
-  const [noteBody, setNoteBody] = React.useState("");
-  const [noteSaved, setNoteSaved] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
 
-  const handleManualCapture = React.useCallback(() => {
-    const title = manualTitle.trim();
-    if (!title) return;
+  // Character count and validation
+  const charCount = manualNotes.length;
+  const minChars = 100;
+  const isValid = manualTitle.trim().length > 0 && charCount >= minChars;
 
-    const now = new Date();
-    addTranscription({
-      title,
-      classId: manualClassId,
-      createdAt: now.toISOString(),
-      durationMinutes: 25,
-      wordCount: Math.max(1800, manualNotes.length * 4),
-      status: "draft",
-      summary: manualNotes.trim() || "Planned notes captured manually.",
-      tags: ["manual-entry"],
-    });
+  const handleSaveNote = React.useCallback(async () => {
+    if (!isValid) return;
 
-    setManualTitle("");
-    setManualClassId(undefined);
-    setManualNotes("");
-    setSavedDraft(true);
-    setTimeout(() => setSavedDraft(false), 2500);
-  }, [addTranscription, manualClassId, manualNotes, manualTitle]);
+    setSaving(true);
+    setError(null);
+    const startTime = Date.now();
 
-  React.useEffect(() => {
     try {
-      const stored = localStorage.getItem(QUICK_NOTES_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored) as QuickNote[];
-        setQuickNotes(parsed);
-      }
-    } catch (error) {
-      console.warn("Failed to hydrate manual quick notes", error);
-    }
-  }, []);
-
-  React.useEffect(() => {
-    try {
-      localStorage.setItem(QUICK_NOTES_KEY, JSON.stringify(quickNotes));
-    } catch (error) {
-      console.warn("Failed to persist manual quick notes", error);
-    }
-  }, [quickNotes]);
-
-  const handleCreateQuickNote = React.useCallback(() => {
-    const title = noteTitle.trim();
-    const content = noteBody.trim();
-    if (!title && !content) return;
-
-    const note: QuickNote = {
-      id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `note-${Date.now()}`,
-      title: title || "Untitled note",
-      content,
-      createdAt: new Date().toISOString(),
-    };
-
-    setQuickNotes((prev) => [note, ...prev].slice(0, 12));
-    setNoteTitle("");
-    setNoteBody("");
-    setNoteSaved(true);
-    setTimeout(() => setNoteSaved(false), 2200);
-  }, [noteBody, noteTitle]);
-
-  const handleDeleteQuickNote = React.useCallback((id: string) => {
-    setQuickNotes((prev) => prev.filter((note) => note.id !== id));
-  }, []);
-
-  const handleUseQuickNote = React.useCallback(
-    (note: QuickNote) => {
-      setManualNotes((prev) => {
-        const base = prev.trim();
-        if (!base) return note.content;
-        return `${base}\n\n${note.content}`;
+      const result = await window.transcriptStorage.saveNoteWithAI({
+        title: manualTitle.trim(),
+        classId: manualClassId || null,
+        text: manualNotes.trim(),
       });
-    },
-    []
-  );
+
+      if (result.success) {
+        // Track analytics
+        trackEvent(EVENTS.MANUAL_NOTE_CREATED, {
+          has_class: !!manualClassId,
+          class_id: manualClassId,
+          text_length: manualNotes.length,
+          segment_count: result.segmentCount,
+          ai_success: result.aiSuccess,
+          processing_time_ms: Date.now() - startTime,
+        });
+
+        // Navigate to view page
+        router.push(`/transcriptions/view?id=${result.record.id}`);
+      } else {
+        setError(result.error || 'Failed to save note');
+      }
+    } catch (err) {
+      console.error('Failed to save note:', err);
+      setError('An unexpected error occurred');
+    } finally {
+      setSaving(false);
+    }
+  }, [isValid, manualTitle, manualClassId, manualNotes, router]);
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
@@ -120,11 +78,12 @@ export default function NewTranscriptionPage() {
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Start a transcription</h1>
         <p className="text-sm text-muted-foreground">
-          Launch the overlay to capture a live lecture or log a manual summary when audio is unavailable.
+          Launch the overlay to capture a live lecture or create a manual note with AI-generated summary.
         </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        {/* Live capture card */}
         <Card>
           <CardHeader className="space-y-2">
             <CardTitle className="flex items-center gap-2 text-xl">
@@ -151,30 +110,37 @@ export default function NewTranscriptionPage() {
           </CardContent>
         </Card>
 
+        {/* Manual entry card */}
         <Card>
           <CardHeader className="space-y-2">
             <CardTitle className="flex items-center gap-2 text-xl">
               <NotebookPen className="h-5 w-5 text-primary" />
-              Manual entry
+              Manual notes
             </CardTitle>
-            <CardDescription>For classes where recording is disallowed or when you want quick field notes.</CardDescription>
+            <CardDescription>
+              Type or paste your notes. AI will generate a summary, key points, and action items.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {/* Title field */}
             <div className="grid gap-2">
-              <Label htmlFor="manual-title">Session title</Label>
+              <Label htmlFor="manual-title">Title</Label>
               <Input
                 id="manual-title"
                 value={manualTitle}
-                placeholder="EE2010 consult with Prof. Tan"
-                onChange={(event) => setManualTitle(event.target.value)}
+                placeholder="Lecture notes, meeting summary, etc."
+                onChange={(e) => setManualTitle(e.target.value)}
+                disabled={saving}
               />
             </div>
 
+            {/* Class selector */}
             <div className="grid gap-2">
               <Label htmlFor="manual-class">Class (optional)</Label>
               <Select
                 value={manualClassId ?? "__unassigned"}
                 onValueChange={(value) => setManualClassId(value === "__unassigned" ? undefined : value)}
+                disabled={saving}
               >
                 <SelectTrigger id="manual-class">
                   <SelectValue placeholder="Unassigned" />
@@ -190,119 +156,66 @@ export default function NewTranscriptionPage() {
               </Select>
             </div>
 
+            {/* Note content */}
             <div className="grid gap-2">
-              <Label htmlFor="manual-notes">Highlights</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="manual-notes">Note content</Label>
+                <span
+                  className={cn(
+                    "text-xs",
+                    charCount < minChars ? "text-muted-foreground" : "text-emerald-600"
+                  )}
+                >
+                  {charCount} / {minChars} characters {charCount < minChars && "(minimum)"}
+                </span>
+              </div>
               <Textarea
                 id="manual-notes"
                 value={manualNotes}
-                onChange={(event) => setManualNotes(event.target.value)}
-                placeholder="Summarise key takeaways, action items, or next steps."
-                rows={6}
+                onChange={(e) => setManualNotes(e.target.value)}
+                placeholder="Type or paste your notes here. At least 100 characters required for AI processing."
+                rows={12}
+                disabled={saving}
+                className="resize-none"
               />
             </div>
 
+            {/* Save button */}
             <Button
               type="button"
-              variant="outline"
-              disabled={!manualTitle.trim()}
-              onClick={handleManualCapture}
+              disabled={!isValid || saving}
+              onClick={handleSaveNote}
+              className="w-full"
+              size="lg"
             >
-              Save as draft note
+              {saving ? (
+                <>
+                  <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  Generating AI summary...
+                </>
+              ) : (
+                "Save and Generate Summary"
+              )}
             </Button>
 
-            {savedDraft ? (
-              <p className="text-xs text-emerald-600">Saved! Find it under Recents to polish later.</p>
-            ) : null}
+            {/* Error message */}
+            {error && <p className="text-sm text-destructive">{error}</p>}
+
+            {/* Processing hint */}
+            {saving && (
+              <p className="text-xs text-muted-foreground text-center">
+                This may take 30-60 seconds for longer notes. Please wait...
+              </p>
+            )}
 
             <Separator />
 
-            <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
-              <div className="flex items-center justify-between">
-                <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  <StickyNote className="h-3.5 w-3.5 text-primary" />
-                  Quick scratchpad
-                </h3>
-                {noteSaved ? <span className="text-[11px] text-emerald-600">Note saved</span> : null}
-              </div>
-
-              <div className="grid gap-2">
-                <Input
-                  value={noteTitle}
-                  onChange={(event) => setNoteTitle(event.target.value)}
-                  placeholder="Title"
-                />
-                <Textarea
-                  value={noteBody}
-                  onChange={(event) => setNoteBody(event.target.value)}
-                  placeholder="Jot down reminders or action items…"
-                  rows={4}
-                />
-                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>{noteBody.length} characters</span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={handleCreateQuickNote}
-                    disabled={!noteTitle.trim() && !noteBody.trim()}
-                  >
-                    Save scratch note
-                  </Button>
-                </div>
-              </div>
-
-              <Separator />
-
-              {quickNotes.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No scratch notes yet. Capture a thought and save it here.</p>
-              ) : (
-                <div className="space-y-3">
-                  {quickNotes.map((note) => (
-                    <article key={note.id} className="rounded-md border border-border/60 bg-background/80 p-3">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-medium text-foreground">{note.title}</p>
-                          <p className="text-[11px] text-muted-foreground">
-                            Saved {formatDistanceToNow(new Date(note.createdAt), { addSuffix: true })}
-                          </p>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="text-xs text-destructive hover:text-destructive"
-                          onClick={() => handleDeleteQuickNote(note.id)}
-                        >
-                          <Trash2 className="mr-1 h-3.5 w-3.5" />
-                          Delete
-                        </Button>
-                      </div>
-                      {note.content ? (
-                        <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">{note.content}</p>
-                      ) : null}
-                      <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          className="text-xs"
-                          onClick={() => handleUseQuickNote(note)}
-                        >
-                          Send to highlights
-                        </Button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <Separator />
-
+            {/* Info message */}
             <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
               <Shield className="mt-0.5 h-4 w-4 text-primary" />
               <div>
-                Draft notes never leave your device. Upgrade them to a full transcription later by attaching audio or
-                enriching them with AI summaries.
+                Notes are saved as full transcriptions with AI-generated summaries, key points, and action items.
+                They&apos;re stored locally and can be queried using AI chat.
               </div>
             </div>
           </CardContent>

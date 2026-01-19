@@ -12,6 +12,7 @@ const { setupTranscriptionRecordHandlers } = require('./transcriptionRecordHandl
 const { setupQaHandlers } = require('./qaHandlers');
 const { setupModelContextHandlers } = require('./modelContextHandlers');
 const { setupClassContextHandlers } = require('./classContextHandlers');
+const { setupNotesHandlers } = require('./notesHandlers');
 
 /**
  * Setup all IPC handlers
@@ -28,6 +29,7 @@ function setupIpcHandlers() {
   setupQaHandlers();
   setupModelContextHandlers();
   setupClassContextHandlers();
+  setupNotesHandlers();
 }
 
 module.exports = { setupIpcHandlers };
