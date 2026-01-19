@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import type { ClassMetadata } from "@/lib/types/class-dashboard";
+import { trackEvent } from "@/lib/analytics/tracker";
+import { EVENTS } from "@/lib/analytics/events";
 
 export type ClassItem = {
   id: string;
@@ -195,6 +197,14 @@ export function ClassesProvider({ children, seed = [] }: ClassesProviderProps) {
       } else {
         console.warn("[ClassesProvider] No bridge available, class not saved to database");
       }
+
+      // Track class creation
+      trackEvent(EVENTS.CLASS_CREATED, {
+        class_id: nextItem.id,
+        class_code: nextItem.code,
+        has_custom_color: !!nextItem.colour,
+        has_custom_icon: !!nextItem.icon,
+      });
     },
     [bridge, useBridge]
   );
@@ -269,6 +279,12 @@ export function ClassesProvider({ children, seed = [] }: ClassesProviderProps) {
           console.error("[ClassesProvider] Failed to update class:", error);
         }
       }
+
+      // Track class update
+      trackEvent(EVENTS.CLASS_UPDATED, {
+        class_id: id,
+        changed_fields: Object.keys(patch),
+      });
     },
     [bridge, useBridge]
   );
@@ -300,6 +316,12 @@ export function ClassesProvider({ children, seed = [] }: ClassesProviderProps) {
       console.log("[ClassesProvider] Updating local state to remove class", id);
       setAllClasses((prev) => prev.filter((c) => c.id !== id));
       setPinnedIds((prev) => prev.filter((pid) => pid !== id));
+
+      // Track class deletion
+      trackEvent(EVENTS.CLASS_DELETED, {
+        class_id: id,
+      });
+
       return { success: true };
     },
     [bridge, useBridge]
@@ -333,6 +355,18 @@ export function ClassesProvider({ children, seed = [] }: ClassesProviderProps) {
 
       if (archived) {
         setPinnedIds((prev) => prev.filter((pid) => pid !== id));
+      }
+
+      // Track class archival or restoration
+      if (archived) {
+        trackEvent(EVENTS.CLASS_ARCHIVED, {
+          class_id: id,
+          is_archived: true,
+        });
+      } else {
+        trackEvent(EVENTS.CLASS_RESTORED, {
+          class_id: id,
+        });
       }
 
       return { success: true };

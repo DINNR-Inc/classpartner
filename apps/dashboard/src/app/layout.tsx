@@ -9,6 +9,8 @@ import { TranscriptionStreamProvider } from "@/lib/transcription/stream-provider
 import { SEED_CLASSES } from "@/lib/seed/data";
 import { ThemeProvider } from "@/components/theme-provider";
 import { RootLayoutWrapper } from "@/components/root-layout-wrapper";
+import { PostHogProvider } from "@/components/posthog-provider";
+import { PostHogUserIdentifier } from "@/components/posthog-user-identifier";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -23,24 +25,27 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <ClerkProvider>
       <html lang="en" suppressHydrationWarning>
         <body className={`${geistSans.variable} ${geistMono.variable} antialiased`} suppressHydrationWarning>
-          <ThemeProvider
-            attribute="class"
-            defaultTheme="system"
-            enableSystem
-            disableTransitionOnChange
-          >
-            <SettingsProvider>
-              <ClassesProvider seed={SEED_CLASSES}>
-                <DashboardDataProvider>
-                  <TranscriptionStreamProvider>
-                    <RootLayoutWrapper>
-                      {children}
-                    </RootLayoutWrapper>
-                  </TranscriptionStreamProvider>
-                </DashboardDataProvider>
-              </ClassesProvider>
-            </SettingsProvider>
-          </ThemeProvider>
+          <PostHogProvider>
+            <PostHogUserIdentifier />
+            <ThemeProvider
+              attribute="class"
+              defaultTheme="system"
+              enableSystem
+              disableTransitionOnChange
+            >
+              <SettingsProvider>
+                <ClassesProvider seed={SEED_CLASSES}>
+                  <DashboardDataProvider>
+                    <TranscriptionStreamProvider>
+                      <RootLayoutWrapper>
+                        {children}
+                      </RootLayoutWrapper>
+                    </TranscriptionStreamProvider>
+                  </DashboardDataProvider>
+                </ClassesProvider>
+              </SettingsProvider>
+            </ThemeProvider>
+          </PostHogProvider>
         </body>
       </html>
     </ClerkProvider>

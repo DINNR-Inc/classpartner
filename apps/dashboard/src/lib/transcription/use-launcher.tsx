@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { format } from "date-fns";
+import { trackEvent } from "@/lib/analytics/tracker";
+import { EVENTS } from "@/lib/analytics/events";
 import {
   Dialog,
   DialogContent,
@@ -142,6 +144,14 @@ export function useTranscriptionLauncher(options: LaunchOptions = {}) {
             throw new Error(startResult.error ?? "Failed to start transcription");
           }
         }
+
+        // Track successful transcription start
+        trackEvent(EVENTS.TRANSCRIPTION_STARTED, {
+          class_id: context.classId,
+          has_class: !!context.classId,
+          session_title: context.sessionTitle,
+          record_id: recordId,
+        });
       } catch (error) {
         console.error("Failed to launch new transcription:", error);
         if (recordId) {

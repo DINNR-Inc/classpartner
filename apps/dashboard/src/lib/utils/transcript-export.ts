@@ -1,6 +1,8 @@
 import { jsPDF } from "jspdf";
 import { format, parseISO } from "date-fns";
 import type { TranscriptionRecord } from "@/lib/dashboard/provider";
+import { trackEvent } from "@/lib/analytics/tracker";
+import { EVENTS } from "@/lib/analytics/events";
 
 /**
  * Extract the full transcript text from a transcription record
@@ -229,6 +231,13 @@ export async function downloadAsDocx(
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+
+  // Track export event
+  trackEvent(EVENTS.TRANSCRIPTION_EXPORTED, {
+    session_id: record.id,
+    format: 'docx',
+    segment_count: record.segments?.length,
+  });
 }
 
 /**
@@ -335,4 +344,11 @@ export async function downloadAsPdf(
 
   // Save the PDF
   doc.save(`${sanitizeFilename(record.title)}-transcript.pdf`);
+
+  // Track export event
+  trackEvent(EVENTS.TRANSCRIPTION_EXPORTED, {
+    session_id: record.id,
+    format: 'pdf',
+    segment_count: record.segments?.length,
+  });
 }
