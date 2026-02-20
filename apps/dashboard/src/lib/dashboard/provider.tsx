@@ -205,12 +205,17 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
         onUpdate?: (
           callback: (payload: {
             id: string;
+            title?: string;
+            classId?: string | null;
+            sessionId?: string | null;
             summary?: string | null;
             keyPoints?: string[] | null;
             actionItems?: string[] | null;
             durationMinutes?: number | null;
             wordCount?: number | null;
             segmentCount?: number | null;
+            status?: string;
+            createdAt?: number;
           }) => void
         ) => (() => void) | void;
       };
@@ -235,7 +240,7 @@ export function DashboardDataProvider({ children }: { children: React.ReactNode 
                   actionItems: payload.actionItems ?? record.actionItems,
                   durationMinutes: typeof payload.durationMinutes === 'number' ? payload.durationMinutes : record.durationMinutes,
                   wordCount: typeof payload.wordCount === 'number' ? payload.wordCount : record.wordCount,
-                  status: payload.status ?? record.status,
+                  status: (payload.status as TranscriptionRecordStatus) ?? record.status,
                 }
               : record
           );

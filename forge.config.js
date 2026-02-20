@@ -3,23 +3,30 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 
 module.exports = {
   packagerConfig: {
-    asar: true,
+    asar: {
+      unpack: '**/node_modules/better-sqlite3/**/*',
+    },
     icon: './assets/classpartner-light-optimized', // Will use .icns on macOS, .ico on Windows/Linux
-    extraResource: ['.env'],
+    extraResource: [
+      '.env',
+      // Next.js standalone server (includes static and public after postbuild)
+      'apps/dashboard/.next/standalone',
+    ],
     executableName: 'classpartner',
   },
   rebuildConfig: {},
   makers: [
-    {
-      name: '@electron-forge/maker-squirrel',
-      config: {
-        name: 'classroom_assistant',
-        setupIcon: './build/icon.ico',
-      },
-    },
+    // Squirrel requires Wine on macOS - use ZIP for cross-platform builds
+    // {
+    //   name: '@electron-forge/maker-squirrel',
+    //   config: {
+    //     name: 'classpartner',
+    //     setupIcon: './build/icon.ico',
+    //   },
+    // },
     {
       name: '@electron-forge/maker-zip',
-      platforms: ['darwin'],
+      platforms: ['darwin', 'win32'],
     },
     {
       name: '@electron-forge/maker-deb',

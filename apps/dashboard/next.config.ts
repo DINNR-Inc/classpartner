@@ -1,17 +1,16 @@
 import path from "path";
 import type { NextConfig } from "next";
 
-const isProductionBuild = process.env.NODE_ENV === "production";
 const canvasShimRelative = "./src/lib/pdf/canvas-shim.ts";
 const canvasShimAbsolute = path.resolve(__dirname, "src/lib/pdf/canvas-shim.ts");
 
 const nextConfig: NextConfig = {
-  // Removed "output: export" to support Clerk middleware (requires server-side functionality)
-  trailingSlash: true,
-  ...(isProductionBuild ? { assetPrefix: "./" } : {}),
+  // Standalone mode for running Next.js as a server inside Electron
+  // This enables full Clerk authentication and server-side features
+  output: "standalone",
   images: { unoptimized: true },
 
-  // 👇 silences the “inferred workspace root” warning
+  // 👇 silences the "inferred workspace root" warning
   turbopack: {
     root: __dirname,
     resolveAlias: {

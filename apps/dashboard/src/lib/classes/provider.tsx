@@ -27,7 +27,7 @@ type ClassesContextValue = {
   classes: ClassItem[];
   archivedClasses: ClassItem[];
   pinnedIds: string[];
-  addClass: (item: ClassItem) => void;
+  addClass: (item: ClassItem) => Promise<boolean>;
   renameClass: (id: string, patch: Pick<ClassItem, "code" | "name">) => void;
   updateClass: (id: string, patch: Partial<ClassItem>) => Promise<void>;
   deleteClass: (id: string) => Promise<{ success: boolean; error?: string }>;
@@ -178,33 +178,46 @@ export function ClassesProvider({ children, seed = [] }: ClassesProviderProps) {
   );
 
   const addClass = React.useCallback(
-    (item: ClassItem) => {
+    async (item: ClassItem): Promise<boolean> => {
       console.log("[ClassesProvider] addClass called:", item);
       const nextItem: ClassItem = { ...item, archived: Boolean(item.archived) };
-      setAllClasses((prev) => [...prev, nextItem]);
+
       if (useBridge && bridge) {
         console.log("[ClassesProvider] Saving class to SQLite...");
-        bridge
-          .saveClass(classItemToBridgePayload(nextItem))
-          .then((res) => {
-            console.log("[ClassesProvider] saveClass response:", res);
-            if (res?.success && res.class) {
-              const mapped = mapBridgeClassRecord(res.class);
-              setAllClasses((prev) => prev.map((cls) => (cls.id === mapped.id ? mapped : cls)));
-            }
-          })
-          .catch((error) => console.error("[ClassesProvider] Failed to save class:", error));
+        try {
+          const res = await bridge.saveClass(classItemToBridgePayload(nextItem));
+          console.log("[ClassesProvider] saveClass response:", res);
+          if (res?.success && res.class) {
+            const mapped = mapBridgeClassRecord(res.class);
+            setAllClasses((prev) => [...prev, mapped]);
+            // Track class creation only after successful save
+            trackEvent(EVENTS.CLASS_CREATED, {
+              class_id: mapped.id,
+              class_code: mapped.code,
+              has_custom_color: !!mapped.colour,
+              has_custom_icon: !!mapped.icon,
+            });
+            return true;
+          } else {
+            console.error("[ClassesProvider] Save failed:", res?.error);
+            return false;
+          }
+        } catch (error) {
+          console.error("[ClassesProvider] Failed to save class:", error);
+          return false;
+        }
       } else {
+        // Fallback: add to local state only (no database)
         console.warn("[ClassesProvider] No bridge available, class not saved to database");
+        setAllClasses((prev) => [...prev, nextItem]);
+        trackEvent(EVENTS.CLASS_CREATED, {
+          class_id: nextItem.id,
+          class_code: nextItem.code,
+          has_custom_color: !!nextItem.colour,
+          has_custom_icon: !!nextItem.icon,
+        });
+        return true;
       }
-
-      // Track class creation
-      trackEvent(EVENTS.CLASS_CREATED, {
-        class_id: nextItem.id,
-        class_code: nextItem.code,
-        has_custom_color: !!nextItem.colour,
-        has_custom_icon: !!nextItem.icon,
-      });
     },
     [bridge, useBridge]
   );

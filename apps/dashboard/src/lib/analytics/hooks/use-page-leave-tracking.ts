@@ -56,7 +56,7 @@ export function usePageLeaveTracking(options?: PageLeaveTrackingOptions) {
   const pageLoadTime = useRef(Date.now())
   const interactionsCount = useRef(0)
   const maxScrollDepth = useRef(0)
-  const lastAction = useRef<string>()
+  const lastAction = useRef<string | undefined>(undefined)
 
   // Track scroll depth
   useEffect(() => {

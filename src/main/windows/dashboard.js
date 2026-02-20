@@ -1,11 +1,12 @@
 // src/main/windows/dashboard.js
 // Dashboard window management
 
-const { BrowserWindow, shell } = require('electron');
+const { BrowserWindow, shell, app } = require('electron');
 const path = require('node:path');
 const Store = require('electron-store');
 const { windows } = require('../core/state');
 const { isDev, PRELOAD } = require('../core/constants');
+const { getNextServerUrl } = require('../services/nextServerService');
 
 const store = new Store();
 
@@ -34,10 +35,18 @@ function createDashboardWindow() {
   });
 
   if (isDev && (process.env.RENDERER_URL || '').startsWith('http')) {
+    // Dev mode: use external dev server
     windows.dashboard.loadURL(process.env.RENDERER_URL); // http://localhost:3001
   } else {
-    // PRODUCTION: load exported dashboard using custom protocol
-    windows.dashboard.loadURL('app://./index.html');
+    // Production: use standalone Next.js server
+    const nextUrl = getNextServerUrl();
+    if (!nextUrl) {
+      console.error('[Dashboard] Next.js server not available!');
+      app.quit();
+      return null;
+    }
+    console.log('[Dashboard] Loading from Next.js server:', nextUrl);
+    windows.dashboard.loadURL(nextUrl);
   }
 
   windows.dashboard.once('ready-to-show', () => windows.dashboard.show());

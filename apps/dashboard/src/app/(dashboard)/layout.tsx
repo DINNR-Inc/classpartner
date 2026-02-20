@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { useUser } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/sidebar/app-sidebar";
 import DashboardHeader from "@/components/dashboard/DashboardHeader";
@@ -16,20 +18,28 @@ import { AuthLoadingScreen } from "@/components/ui/auth-loading";
  * - Dashboard header
  * - Onboarding tour wrapper
  *
- * Authentication is enforced at the middleware level.
- * This layout adds client-side user state management for UI features.
+ * Authentication is enforced here (middleware disabled for Electron compatibility).
+ * Unauthenticated users are redirected to /sign-in.
  */
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { isLoaded, isSignedIn } = useUser();
+  const router = useRouter();
+
+  // Redirect to sign-in if not authenticated
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) {
+      router.replace("/sign-in");
+    }
+  }, [isLoaded, isSignedIn, router]);
 
   // Show loading state while Clerk is initializing
   if (!isLoaded) {
     return <AuthLoadingScreen />;
   }
 
-  // Middleware should redirect, but this is a safety check
+  // Show loading while redirecting
   if (!isSignedIn) {
-    return null;
+    return <AuthLoadingScreen />;
   }
 
   return (

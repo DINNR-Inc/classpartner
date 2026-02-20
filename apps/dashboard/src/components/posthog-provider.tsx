@@ -11,6 +11,7 @@ if (typeof window !== "undefined") {
     person_profiles: "identified_only",
     capture_pageview: false, // We capture pageviews manually
     capture_pageleave: true,
+    capture_performance: false, // Web Vitals don't work in Electron
     defaults: '2025-11-30', // Use latest PostHog feature set
     loaded: (posthog) => {
       if (process.env.NODE_ENV === 'development') {

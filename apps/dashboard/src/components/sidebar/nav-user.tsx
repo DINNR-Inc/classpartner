@@ -46,15 +46,15 @@ export function NavUser() {
   const handleSignOut = async () => {
     try {
       setIsSigningOut(true)
-      await signOut({ redirectUrl: "/sign-in" })
+      await signOut({ redirectUrl: "/" })
     } catch (error) {
       console.error("Error signing out:", error)
       setIsSigningOut(false)
     }
   }
 
-  const navigateToProfile = () => {
-    router.push("/profile")
+  const navigateToSettings = () => {
+    router.push("/settings")
   }
 
   return (
@@ -101,9 +101,9 @@ export function NavUser() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={navigateToProfile} disabled={isSigningOut}>
+              <DropdownMenuItem onClick={navigateToSettings} disabled={isSigningOut}>
                 <BadgeCheck />
-                Account
+                Settings
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

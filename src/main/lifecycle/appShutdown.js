@@ -4,6 +4,7 @@
 const { services } = require('../core/state');
 const { unregisterGlobalShortcuts } = require('./shortcuts');
 const { stopProxyServer } = require('../services/proxyServerService');
+const { stopNextServer } = require('../services/nextServerService');
 
 /**
  * Cleanup on app shutdown
@@ -32,6 +33,9 @@ function handleAppShutdown() {
 
   // Stop proxy server
   stopProxyServer();
+
+  // Stop Next.js server
+  stopNextServer();
 }
 
 module.exports = { handleAppShutdown };

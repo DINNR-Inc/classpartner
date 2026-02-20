@@ -30,6 +30,7 @@ interface TranscriptionStorageBridge {
   deleteTranscription: (id: string) => Promise<{ success: boolean; error?: string }>;
   getQABySession: (sessionId: string) => Promise<{ success: boolean; interactions?: QAInteraction[]; error?: string }>;
   getQAByRecord: (recordId: string) => Promise<{ success: boolean; interactions?: QAInteraction[]; error?: string }>;
+  saveNoteWithAI: (payload: { title: string; classId: string | null; text: string }) => Promise<{ success: boolean; record?: { id: string; title: string; sessionId: string }; segmentCount?: number; aiSuccess?: boolean; error?: string }>;
 }
 
 interface ModelContextBridge {

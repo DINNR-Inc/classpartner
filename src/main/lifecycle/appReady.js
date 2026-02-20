@@ -5,7 +5,9 @@ const { app, nativeImage, session } = require('electron');
 const path = require('node:path');
 const { loadEnv } = require('../core/environment');
 const { startProxyServer } = require('../services/proxyServerService');
+const { startNextServer } = require('../services/nextServerService');
 const { registerProtocolHandler } = require('../protocol/customProtocol');
+const { isDev } = require('../core/constants');
 const { setupIpcHandlers } = require('../ipc');
 const { createDashboardWindow } = require('../windows/dashboard');
 const { createOverlayWindow } = require('../windows/overlay');
@@ -24,6 +26,19 @@ async function handleAppReady() {
 
   // Start proxy server for API key protection
   await startProxyServer();
+
+  // Start Next.js standalone server (production only)
+  // In dev mode, Next.js runs via npm run desktop:dev
+  if (!isDev) {
+    try {
+      await startNextServer();
+    } catch (err) {
+      console.error('[MAIN] Failed to start Next.js server:', err.message);
+      console.error('[MAIN] Cannot continue without dashboard server, quitting...');
+      app.quit();
+      return;
+    }
+  }
 
   // Set dock icon on macOS
   // Use PNG for development mode (Electron 38 has issues with .icns in dev)
@@ -45,8 +60,9 @@ async function handleAppReady() {
     }
   }
 
-  // Register custom protocol for serving static Next.js files in production
-  registerProtocolHandler();
+  // Custom protocol no longer needed - Next.js runs as standalone server
+  // Keeping for backwards compatibility during transition
+  // registerProtocolHandler();
 
   // Setup IPC handlers
   setupIpcHandlers();

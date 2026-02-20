@@ -42,13 +42,17 @@ export default function NewTranscriptionPage() {
     const startTime = Date.now();
 
     try {
+      if (!window.transcriptStorage) {
+        throw new Error('Transcript storage not available');
+      }
+
       const result = await window.transcriptStorage.saveNoteWithAI({
         title: manualTitle.trim(),
         classId: manualClassId || null,
         text: manualNotes.trim(),
       });
 
-      if (result.success) {
+      if (result.success && result.record) {
         // Track analytics
         trackEvent(EVENTS.MANUAL_NOTE_CREATED, {
           has_class: !!manualClassId,

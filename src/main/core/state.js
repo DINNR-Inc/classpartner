@@ -17,6 +17,7 @@ const services = {
   aiPipeline: null,
   transcriptStorage: null,
   proxyServer: null,
+  nextServer: null,
   docAnalysisProvider: null,
 };
 
