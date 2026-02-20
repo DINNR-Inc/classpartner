@@ -90,3 +90,23 @@ typings/
 
 # Electron-Forge
 out/
+# Overlay build output                                                          
+apps/overlay/dist/                                                              
+                                                                                
+# Dashboard build output                                                        
+apps/dashboard/out/                                                             
+apps/dashboard/.next/                                                           
+                                                                                
+# Electron build output (already present)                                       
+out/                                                                            
+                                                                                
+# IDE                                                                           
+.idea/                                                                          
+.vscode/                                                                        
+                                                                                
+# OS files                                                                      
+.DS_Store                                                                       
+Thumbs.db                                                                       
+                                                                                
+# Claude plans                                                                  
+.claude/
